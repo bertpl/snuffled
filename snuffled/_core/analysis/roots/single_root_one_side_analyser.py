@@ -90,9 +90,10 @@ class SingleRootOneSideAnalyser:
             x  = x_deltas / x_scale                                  (such that median(x)==1.0)
             fx = fx_orig * fx_pow2_factor / (fx_sign * fx_scale)
 
-        fx_pow2_factor is 1.0, unless all |fx_orig| are below 2**-500 and not all are 0: fx_pow2_factor is then
-        2**600, so that the ratios fx_orig/x that fx_scale is computed from do not underflow to 0 when fx_orig is
-        subnormal. fx_scale therefore applies to fx_orig * fx_pow2_factor, not to fx_orig.
+        fx_pow2_factor is 1.0 for ordinary fx_orig. When all |fx_orig| are so small that the ratios fx_orig/x could
+        underflow to 0, and not all are 0, fx_pow2_factor is a large power of 2 instead, which scales fx_orig up
+        exactly, so that fx_scale, which is computed from those ratios, does not become 0. fx_scale therefore
+        applies to fx_orig * fx_pow2_factor, not to fx_orig.
 
         The goal is to avoid ill-conditioning during curve fitting and have scaling such that we expect
         roughly ~1 values of parameter a, such that it is safe to impose bounds (_A_RANGE_MIN, _A_RANGE_MAX) on a.
@@ -105,8 +106,8 @@ class SingleRootOneSideAnalyser:
         x = self.x_deltas / x_scale
 
         # scale very small f(x) up, because the ratios f(x)/x in fx_x_ratios can underflow to 0 for subnormal f(x),
-        # which would make fx_scale 0; multiplying by a power of 2 is exact, and since all |f(x)| are then below
-        # 2**-500, the scaled values stay below 2**100 and cannot overflow
+        # which would make fx_scale 0; multiplying by a power of 2 is exact, and since the scaling is applied only
+        # when all |f(x)| are below 2**-500, the scaled values stay below 2**100 and cannot overflow
         fx_abs_max = float(np.max(np.abs(self.fx_values)))
         if 0.0 < fx_abs_max < 2.0**-500:
             fx_pow2_factor = 2.0**600

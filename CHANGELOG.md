@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Fix `Snuffler` raising `ZeroDivisionError`, or returning wrong values for `FunctionProperty.NON_MONOTONIC` and `FunctionProperty.FLAT_INTERVALS`, for a function whose values are all smaller than about 1e-148 in magnitude
-- Fix `Snuffler` raising `ValueError` for every `RootProperty` of a function whose values are subnormal
+- Fix `Snuffler` raising `ValueError` for every `RootProperty` of a function whose values near a root are within a few multiples of the smallest subnormal float
 
 ### Security
 

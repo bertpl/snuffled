@@ -60,7 +60,7 @@ def test_function_properties_unchanged_by_scaling_down(prop: FunctionProperty, f
 # ==================================================================================================
 @pytest.mark.parametrize("prop", list(RootProperty))
 def test_root_properties_of_subnormal_function_are_finite(prop: RootProperty):
-    """Every root property is finite for 2**-1040*sin(20*x), a function whose values near each root are subnormal."""
+    """Every root property is finite for 2**-1040 * _f_oscillating, whose values near each root are subnormal."""
     # --- arrange ----------------------
     snuffler = Snuffler(lambda x: 2.0**-1040 * _f_oscillating(x), x_min=-1.0, x_max=1.0, dx=1e-14, seed=0)
 
