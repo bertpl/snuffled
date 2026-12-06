@@ -44,7 +44,7 @@ def test_smooth_sign(x: float, inner_tol: float, outer_tol: float, min_result: f
     [
         (0.2, 0.0, 0.4),  # inner_tol is derived from outer_tol
         (0.2, 0.1, 0.4),  # both tolerances are used as given
-        (0.2, 0.2, 0.2),  # both tolerances are replaced by their geometric mean
+        (0.2, 0.2, 0.2),  # the tolerances are replaced by 0.5 and 2 times their geometric mean
         (0.02, 0.2, 2.5),  # x is far below inner_tol
         (100, 0.1, 0.4),  # x is far above outer_tol
     ],

@@ -28,7 +28,7 @@ def _f_oscillating(x: float) -> float:
 #  Smooth sign of the differences between samples
 # ==================================================================================================
 def test_extract_all_subnormal_line_completes():
-    """extract_all() returns finite values for a line whose values are subnormal."""
+    """extract_all() returns finite values for the linear function 2e-309*x, whose values on [-1, 1] are subnormal."""
     # --- arrange ----------------------
     snuffler = Snuffler(lambda x: 2e-309 * x, x_min=-1.0, x_max=1.0, dx=1e-14, seed=0)
 
@@ -42,9 +42,7 @@ def test_extract_all_subnormal_line_completes():
 @pytest.mark.parametrize("k", [600, 900])
 @pytest.mark.parametrize("fun", [_f_cubic, _f_nearly_flat, _f_oscillating])
 @pytest.mark.parametrize("prop", [FunctionProperty.NON_MONOTONIC, FunctionProperty.FLAT_INTERVALS])
-def test_smooth_sign_properties_unchanged_by_scaling_down(
-    prop: FunctionProperty, fun: Callable[[float], float], k: int
-):
+def test_function_properties_unchanged_by_scaling_down(prop: FunctionProperty, fun: Callable[[float], float], k: int):
     """A property computed from the smooth sign of the differences between samples is the same for 2**-k*f as for f."""
     # --- arrange ----------------------
     scale = 2.0**-k

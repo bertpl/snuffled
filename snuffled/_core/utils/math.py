@@ -41,9 +41,12 @@ def smooth_sign(x: float, inner_tol: float, outer_tol: float) -> float:
     # split off sign and add back later
     x_abs, x_sign = abs(x), np.sign(x)
 
-    # scale up tolerances below 2**-500, so that 0.25*outer_tol and inner_tol*outer_tol below cannot underflow to 0;
+    # if both tolerances are below 2**-500, multiply x_abs and both tolerances by 2**600, so that the products
+    # 0.25*outer_tol and inner_tol*outer_tol further down cannot underflow to 0;
     # the result depends only on the ratios of x_abs, inner_tol and outer_tol, and multiplying by a power of 2 is
-    # exact, so this scaling leaves the result unchanged
+    # exact, so this scaling leaves the result unchanged; after scaling, both tolerances stay below 2**100, so their
+    # products cannot overflow, and an x_abs that overflows to inf takes the x_abs >= 100*outer_tol shortcut below
+    # and still gives 1.0
     if max(inner_tol, outer_tol) < 2.0**-500:
         x_abs *= 2.0**600
         inner_tol *= 2.0**600

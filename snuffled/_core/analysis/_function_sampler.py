@@ -212,7 +212,8 @@ class FunctionSampler:
 
         These represent the tolerance wrt numerical rounding errors on a LOCAL per-sample basis, i.e. computed
         based on the magnitude of each f(x) sample; a magnitude below SMALLEST_NORMAL_FLOAT is raised to
-        SMALLEST_NORMAL_FLOAT, so that the tolerance of a subnormal f(x) sample does not shrink to 0.
+        SMALLEST_NORMAL_FLOAT, because below it the float spacing stops shrinking, while rel_tol*|f(x)| keeps
+        shrinking and rounds to 0 for most subnormal f(x) samples.
         """
         return self.rel_tol * np.maximum(abs(self.fx_values), SMALLEST_NORMAL_FLOAT)
 
@@ -222,7 +223,7 @@ class FunctionSampler:
 
         These represent the tolerance wrt numerical rounding errors on a GLOBAL basis, i.e. computed based on the
         overall (~maximum) magnitude of f(x), raised to SMALLEST_NORMAL_FLOAT if it is smaller, so that the tolerance
-        does not shrink to 0 when all f(x) values are subnormal.  This is a constant array.
+        does not shrink below the float spacing when all f(x) values are subnormal.  This is a constant array.
         """
         return np.full(self.n_fun_samples, self.rel_tol * max(self.robust_estimated_fx_max, SMALLEST_NORMAL_FLOAT))
 

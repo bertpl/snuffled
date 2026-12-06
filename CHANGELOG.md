@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Fixed
-- Fix `Snuffler` raising `ZeroDivisionError`, or returning wrong values for `FunctionProperty.NON_MONOTONIC` and `FunctionProperty.FLAT_INTERVALS`, for a function whose values are all below about 1e-148
+- Fix `Snuffler` raising `ZeroDivisionError`, or returning wrong values for `FunctionProperty.NON_MONOTONIC` and `FunctionProperty.FLAT_INTERVALS`, for a function whose values are all smaller than about 1e-148 in magnitude
 
 ### Security
 
