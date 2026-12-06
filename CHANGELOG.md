@@ -5,21 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
-
-### Added
-
-### Changed
-
-### Deprecated
-
-### Removed
+## 0.1.12 (2026-12-06)
 
 ### Fixed
 - Fix `Snuffler` raising `ZeroDivisionError`, or returning wrong values for `FunctionProperty.NON_MONOTONIC` and `FunctionProperty.FLAT_INTERVALS`, for a function whose values are all smaller than about 1e-148 in magnitude
 - Fix `Snuffler` raising `ValueError` for every `RootProperty` of a function whose values near a root are within a few multiples of the smallest subnormal float
-
-### Security
 
 ## 0.1.11 (2026-10-12)
 
