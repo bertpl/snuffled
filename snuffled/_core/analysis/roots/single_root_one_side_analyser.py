@@ -90,9 +90,9 @@ class SingleRootOneSideAnalyser:
             x  = x_deltas / x_scale                                  (such that median(x)==1.0)
             fx = fx_orig * fx_pow2_factor / (fx_sign * fx_scale)
 
-        fx_pow2_factor is 1.0, unless all |fx_orig| are below 2**-500: it is then 2**600, so that fx_scale and the
-        values computed from it do not underflow to 0 for subnormal fx_orig. fx_scale is in the units of
-        fx_orig * fx_pow2_factor.
+        fx_pow2_factor is 1.0, unless all |fx_orig| are below 2**-500 and not all are 0: fx_pow2_factor is then
+        2**600, so that the ratios fx_orig/x that fx_scale is computed from do not underflow to 0 when fx_orig is
+        subnormal. fx_scale therefore applies to fx_orig * fx_pow2_factor, not to fx_orig.
 
         The goal is to avoid ill-conditioning during curve fitting and have scaling such that we expect
         roughly ~1 values of parameter a, such that it is safe to impose bounds (_A_RANGE_MIN, _A_RANGE_MAX) on a.
@@ -104,20 +104,21 @@ class SingleRootOneSideAnalyser:
         x_scale = 2 * self.dx  # should coincide with median(x_deltas)
         x = self.x_deltas / x_scale
 
-        # scale f(x) up when all |f(x)| are below 2**-500, because the ratios f(x)/x below can underflow to 0 for
-        # subnormal f(x), which would make fx_scale 0; multiplying by a power of 2 is exact
+        # scale very small f(x) up, because the ratios f(x)/x in fx_x_ratios can underflow to 0 for subnormal f(x),
+        # which would make fx_scale 0; multiplying by a power of 2 is exact, and since all |f(x)| are then below
+        # 2**-500, the scaled values stay below 2**100 and cannot overflow
         fx_abs_max = float(np.max(np.abs(self.fx_values)))
         if 0.0 < fx_abs_max < 2.0**-500:
             fx_pow2_factor = 2.0**600
         else:
             fx_pow2_factor = 1.0
-        fx_values_scaled = self.fx_values * fx_pow2_factor
+        fx_values_times_pow2_factor = self.fx_values * fx_pow2_factor
 
         # compute fx_scale
         # NOTE: Ideally we want to choose the fx_scale, knowing that we will use range_a=(_A_RANGE_MIN, _A_RANGE_MAX).
         #       So we will try to choose fx_scale such that for c=1.0, values of a ranging in 'range_a' can go
         #       through most of the data points.
-        fx_pos = self.fx_sign * fx_values_scaled  # these should (mostly) be positive values
+        fx_pos = self.fx_sign * fx_values_times_pow2_factor  # these should (mostly) be positive values
         fx_x_ratios = [abs(fx / x) for fx, x in zip(fx_pos, x) if fx != 0]  # since not all fx==0, this is not empty
         if len(fx_x_ratios) > 0:
             # there's at least 1 non-zero value
@@ -131,7 +132,7 @@ class SingleRootOneSideAnalyser:
             fx_scale = 1.0
 
         # compute fx
-        fx = fx_values_scaled / (self.fx_sign * fx_scale)
+        fx = fx_values_times_pow2_factor / (self.fx_sign * fx_scale)
 
         # return
         return (x, fx), (x_scale, fx_scale, fx_pow2_factor)
@@ -189,7 +190,8 @@ class SingleRootOneSideAnalyser:
         # generate predictions based on optimal (a,b,c)
         a_opt, b_opt, c_opt = self._abc_opt
         gx_values = fitting_curve(self.x_pre, a_opt, b_opt, c_opt)
-        fx_values_fit = self.fx_sign * self.fx_scale * gx_values  # in the units of fx_values * fx_pow2_factor
+        # fx_values_fit is scaled like fx_values * fx_pow2_factor, not like fx_values
+        fx_values_fit = self.fx_sign * self.fx_scale * gx_values
 
         # generate norms (based on avg(abs(.))) of error &
         norm_curve = np.average(np.abs(fx_values_fit))

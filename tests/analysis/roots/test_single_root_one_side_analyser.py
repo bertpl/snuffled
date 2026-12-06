@@ -63,10 +63,11 @@ def test_single_root_one_side_analyser_preprocess_x_fx(
 
 @pytest.mark.parametrize("fx_sign", [+1, -1])
 def test_single_root_one_side_analyser_preprocess_x_fx_subnormal(fx_sign: int):
-    """Pre-processing gives a positive fx_scale and finite fx_pre when f(x)/x underflows to 0 at every nonzero f(x)."""
+    """Pre-processing gives a positive fx_scale, and a finite fx_pre that is positive exactly where f(x) is nonzero,
+    when f(x)/x underflows to 0 at every nonzero f(x)."""
     # --- arrange ----------------------
-    # f(x) is 0 near the root, and the smallest positive float only where x_deltas exceed 4*dx, so that each nonzero
-    # f(x) divided by x_deltas/(2*dx) rounds to 0
+    # f(x) is 0 near the root and has magnitude 2**-1074 (the smallest subnormal) where x_deltas exceed 4*dx, so
+    # that each nonzero f(x) divided by x_deltas/(2*dx) rounds to 0
     dx = 1e-14
     x_deltas = compute_x_deltas(dx=dx, k=10, rng_state=new_rng_state(42))
     fx_values = np.where(x_deltas > 4 * dx, fx_sign * 2.0**-1074, 0.0)
