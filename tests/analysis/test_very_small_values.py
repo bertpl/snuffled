@@ -45,7 +45,7 @@ def test_extract_all_subnormal_line_completes():
 def test_smooth_sign_properties_unchanged_by_scaling_down(
     prop: FunctionProperty, fun: Callable[[float], float], k: int
 ):
-    """A property read from the smooth sign of sample differences is the same for 2**-k*f as for f."""
+    """A property computed from the smooth sign of the differences between samples is the same for 2**-k*f as for f."""
     # --- arrange ----------------------
     scale = 2.0**-k
 

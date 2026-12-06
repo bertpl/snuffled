@@ -25,6 +25,8 @@ from snuffled._core.utils.math import distance_between_ranges, smooth_sign, smoo
         (0.2, 0.2, 2.5, 0.25, 0.25),
         (2.5, 0.2, 2.5, 0.75, 0.75),
         (1e3, 0.1, 0.4, 1.00, 1.00),
+        (2.0**-1074, 0.0, 2.0**-1074, 0.25, 0.75),  # x and outer_tol are the smallest positive float
+        (2.0**-1074, 0.0, 2.0**-1073, 0.25, 0.75),
     ],
 )
 def test_smooth_sign(x: float, inner_tol: float, outer_tol: float, min_result: float, max_result: float):
@@ -43,8 +45,8 @@ def test_smooth_sign(x: float, inner_tol: float, outer_tol: float, min_result: f
         (0.2, 0.0, 0.4),  # inner_tol is derived from outer_tol
         (0.2, 0.1, 0.4),  # both tolerances are used as given
         (0.2, 0.2, 0.2),  # both tolerances are replaced by their geometric mean
-        (0.02, 0.2, 2.5),
-        (100, 0.1, 0.4),  # far above outer_tol
+        (0.02, 0.2, 2.5),  # x is far below inner_tol
+        (100, 0.1, 0.4),  # x is far above outer_tol
     ],
 )
 def test_smooth_sign_unchanged_by_scaling_down(x: float, inner_tol: float, outer_tol: float, k: int):
@@ -58,21 +60,6 @@ def test_smooth_sign_unchanged_by_scaling_down(x: float, inner_tol: float, outer
 
     # --- assert -----------------------
     assert result_scaled == result
-
-
-@pytest.mark.parametrize("outer_steps", [1, 2])
-def test_smooth_sign_with_smallest_subnormal_tolerances(outer_steps: int):
-    """smooth_sign returns a value between 0.25 and 0.75 for x between tolerances of a few times 2**-1074."""
-    # --- arrange ----------------------
-    step = 2.0**-1074  # the smallest positive float
-    x = step
-    outer_tol = outer_steps * step
-
-    # --- act --------------------------
-    result = smooth_sign(x, 0.0, outer_tol)
-
-    # --- assert -----------------------
-    assert 0.25 <= result <= 0.75
 
 
 @pytest.mark.parametrize(

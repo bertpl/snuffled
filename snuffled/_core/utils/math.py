@@ -30,9 +30,8 @@ def smooth_sign(x: float, inner_tol: float, outer_tol: float) -> float:
     When inner_tol > 0, the caller must pass outer_tol > 0: with outer_tol == 0, this correction sets both tolerances
     to 0.
 
-    When both tolerances are below 2**-500, x and both tolerances are first multiplied by 2**600. The result depends
-    only on x/inner_tol and outer_tol/inner_tol, and multiplying by a power of 2 is exact, so the result does not
-    change, while the tolerance arithmetic below no longer underflows to 0.
+    The result does not change when x and both tolerances are multiplied by the same power of 2, also for
+    subnormal tolerances.
     """
     if x == 0:
         return 0
@@ -42,7 +41,9 @@ def smooth_sign(x: float, inner_tol: float, outer_tol: float) -> float:
     # split off sign and add back later
     x_abs, x_sign = abs(x), np.sign(x)
 
-    # scale up tolerances this small, so that 0.25*outer_tol and inner_tol*outer_tol below cannot underflow to 0
+    # scale up tolerances below 2**-500, so that 0.25*outer_tol and inner_tol*outer_tol below cannot underflow to 0;
+    # the result depends only on the ratios of x_abs, inner_tol and outer_tol, and multiplying by a power of 2 is
+    # exact, so this scaling leaves the result unchanged
     if max(inner_tol, outer_tol) < 2.0**-500:
         x_abs *= 2.0**600
         inner_tol *= 2.0**600
