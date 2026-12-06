@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.utils.constants import EPS
+from snuffled._core.utils.constants import EPS, SMALLEST_NORMAL_FLOAT
 from snuffled._core.utils.rng_seed import RngSeed
 
 
@@ -206,7 +206,7 @@ def test_function_sampler_tol_array_local(test_fun_quad):
         n_roots=100,
     )
 
-    expected_tol_array = abs(sampler.fx_values) * EPS * rel_tol_scale
+    expected_tol_array = np.maximum(abs(sampler.fx_values), SMALLEST_NORMAL_FLOAT) * EPS * rel_tol_scale
 
     # --- act --------------------------
     tol_array = sampler.tol_array_local
@@ -232,7 +232,7 @@ def test_function_sampler_tol_array_global(test_fun_quad):
         n_roots=100,
     )
 
-    expected_tol_array = sampler.robust_estimated_fx_max * EPS * rel_tol_scale * np.ones(n)
+    expected_tol_array = max(sampler.robust_estimated_fx_max, SMALLEST_NORMAL_FLOAT) * EPS * rel_tol_scale * np.ones(n)
 
     # --- act --------------------------
     tol_array = sampler.tol_array_global

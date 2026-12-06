@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Fixed
+- Fix `Snuffler` raising `ZeroDivisionError`, or returning wrong `NON_MONOTONIC` and `FLAT_INTERVALS` scores, for a function whose values are all below about 1e-148
 
 ### Security
 

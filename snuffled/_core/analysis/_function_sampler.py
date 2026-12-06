@@ -6,7 +6,7 @@ from typing import overload
 import numpy as np
 
 from snuffled._core.models.root_analysis import Root
-from snuffled._core.utils.constants import EPS, FX_CLIP
+from snuffled._core.utils.constants import EPS, FX_CLIP, SMALLEST_NORMAL_FLOAT
 from snuffled._core.utils.math import smooth_sign_array
 from snuffled._core.utils.rng import sample_without_replacement
 from snuffled._core.utils.rng_seed import RngSeed
@@ -211,18 +211,18 @@ class FunctionSampler:
         """Return (n_fun_samples,)-sized array with absolute (>0) LOCAL tolerance values.
 
         These represent the tolerance wrt numerical rounding errors on a LOCAL per-sample basis, i.e. computed
-        based on the magnitude of each f(x) sample.
+        based on the magnitude of each f(x) sample, bounded below by SMALLEST_NORMAL_FLOAT.
         """
-        return self.rel_tol * abs(self.fx_values)
+        return self.rel_tol * np.maximum(abs(self.fx_values), SMALLEST_NORMAL_FLOAT)
 
     @cached_property
     def tol_array_global(self) -> np.ndarray:
         """Return (n_fun_samples,)-sized array with absolute (>0) GLOBAL tolerance values.
 
         These represent the tolerance wrt numerical rounding errors on a GLOBAL basis, i.e. computed based on the
-        overall (~maximum) magnitude of f(x).  This is a constant array.
+        overall (~maximum) magnitude of f(x), bounded below by SMALLEST_NORMAL_FLOAT.  This is a constant array.
         """
-        return np.full(self.n_fun_samples, self.rel_tol * self.robust_estimated_fx_max)
+        return np.full(self.n_fun_samples, self.rel_tol * max(self.robust_estimated_fx_max, SMALLEST_NORMAL_FLOAT))
 
     @cached_property
     def fx_diff_smooth_sign(self) -> np.ndarray:

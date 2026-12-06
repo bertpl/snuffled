@@ -36,6 +36,45 @@ def test_smooth_sign(x: float, inner_tol: float, outer_tol: float, min_result: f
     assert result_neg_x == -result_pos_x
 
 
+@pytest.mark.parametrize("k", [100, 400, 600, 800, 1000])
+@pytest.mark.parametrize(
+    "x, inner_tol, outer_tol",
+    [
+        (0.2, 0.0, 0.4),  # inner_tol is derived from outer_tol
+        (0.2, 0.1, 0.4),  # both tolerances are used as given
+        (0.2, 0.2, 0.2),  # both tolerances are replaced by their geometric mean
+        (0.02, 0.2, 2.5),
+        (100, 0.1, 0.4),  # far above outer_tol
+    ],
+)
+def test_smooth_sign_unchanged_by_scaling_down(x: float, inner_tol: float, outer_tol: float, k: int):
+    """smooth_sign gives the same result when x and both tolerances are multiplied by 2**-k."""
+    # --- arrange ----------------------
+    scale = 2.0**-k
+
+    # --- act --------------------------
+    result = smooth_sign(x, inner_tol, outer_tol)
+    result_scaled = smooth_sign(scale * x, scale * inner_tol, scale * outer_tol)
+
+    # --- assert -----------------------
+    assert result_scaled == result
+
+
+@pytest.mark.parametrize("outer_steps", [1, 2])
+def test_smooth_sign_with_smallest_subnormal_tolerances(outer_steps: int):
+    """smooth_sign returns a value between 0.25 and 0.75 for x between tolerances of a few times 2**-1074."""
+    # --- arrange ----------------------
+    step = 2.0**-1074  # the smallest positive float
+    x = step
+    outer_tol = outer_steps * step
+
+    # --- act --------------------------
+    result = smooth_sign(x, 0.0, outer_tol)
+
+    # --- assert -----------------------
+    assert 0.25 <= result <= 0.75
+
+
 @pytest.mark.parametrize(
     "x, inner_tol, outer_tol, expected_result",
     [
