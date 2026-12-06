@@ -56,7 +56,28 @@ def test_single_root_one_side_analyser_preprocess_x_fx(
     assert analyser.fx_scale > 0
     assert np.median(analyser.x_pre) == pytest.approx(1.0, rel=1e-15, abs=1e-15)
     assert np.allclose(analyser.x_scale * analyser.x_pre, x_deltas_arr, rtol=1e-15)
-    assert np.allclose(analyser.fx_sign * analyser.fx_scale * analyser.fx_pre, fx_values_arr, rtol=1e-15)
+    assert np.allclose(
+        analyser.fx_sign * analyser.fx_scale * analyser.fx_pre, fx_values_arr * analyser.fx_pow2_factor, rtol=1e-15
+    )
+
+
+@pytest.mark.parametrize("fx_sign", [+1, -1])
+def test_single_root_one_side_analyser_preprocess_x_fx_subnormal(fx_sign: int):
+    """Pre-processing gives a positive fx_scale and finite fx_pre when f(x)/x underflows to 0 at every nonzero f(x)."""
+    # --- arrange ----------------------
+    # f(x) is 0 near the root, and the smallest positive float only where x_deltas exceed 4*dx, so that each nonzero
+    # f(x) divided by x_deltas/(2*dx) rounds to 0
+    dx = 1e-14
+    x_deltas = compute_x_deltas(dx=dx, k=10, rng_state=new_rng_state(42))
+    fx_values = np.where(x_deltas > 4 * dx, fx_sign * 2.0**-1074, 0.0)
+
+    # --- act --------------------------
+    analyser = SingleRootOneSideAnalyser(dx, x_deltas, fx_values, dx_sign=+1, fx_sign=fx_sign)
+
+    # --- assert -----------------------
+    assert analyser.fx_scale > 0
+    assert np.all(np.isfinite(analyser.fx_pre))
+    assert np.array_equal(np.sign(analyser.fx_pre), np.abs(np.sign(fx_values)))
 
 
 # ==================================================================================================

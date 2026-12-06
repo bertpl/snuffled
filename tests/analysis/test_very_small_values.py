@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 import pytest
 
-from snuffled import FunctionProperty, Snuffler
+from snuffled import FunctionProperty, RootProperty, Snuffler
 
 
 # ==================================================================================================
@@ -53,3 +53,19 @@ def test_function_properties_unchanged_by_scaling_down(prop: FunctionProperty, f
 
     # --- assert -----------------------
     assert value_scaled == value
+
+
+# ==================================================================================================
+#  Curve fit around each root
+# ==================================================================================================
+@pytest.mark.parametrize("prop", list(RootProperty))
+def test_root_properties_of_subnormal_function_are_finite(prop: RootProperty):
+    """Every root property of 2**-1040*sin(20*x), whose values near each root are subnormal, is finite."""
+    # --- arrange ----------------------
+    snuffler = Snuffler(lambda x: 2.0**-1040 * _f_oscillating(x), x_min=-1.0, x_max=1.0, dx=1e-14, seed=0)
+
+    # --- act --------------------------
+    value = snuffler.extract(prop)
+
+    # --- assert -----------------------
+    assert math.isfinite(value)

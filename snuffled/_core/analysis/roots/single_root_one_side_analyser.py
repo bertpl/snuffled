@@ -46,11 +46,12 @@ class SingleRootOneSideAnalyser:
         self.fx_sign = fx_sign
 
         # --- pre-processed data -----------------
-        (x, fx), (x_scale, fx_scale) = self.preprocess_x_fx()
+        (x, fx), (x_scale, fx_scale, fx_pow2_factor) = self.preprocess_x_fx()
         self.x_pre = x
         self.fx_pre = fx
         self.x_scale = x_scale
         self.fx_scale = fx_scale
+        self.fx_pow2_factor = fx_pow2_factor
 
         # --- analysis ---------------------------
         if max(abs(fx_values)) == 0.0:
@@ -82,12 +83,16 @@ class SingleRootOneSideAnalyser:
     # --------------------------------------------------------------------------
     #  Internal analysis methods
     # --------------------------------------------------------------------------
-    def preprocess_x_fx(self) -> tuple[tuple[np.ndarray, np.ndarray], tuple[float, float]]:
-        """Returns (x, fx), (x_scale, fx_scale)-tuples, such that (x, fx) can be used directly in curve fitting methods.
+    def preprocess_x_fx(self) -> tuple[tuple[np.ndarray, np.ndarray], tuple[float, float, float]]:
+        """Return (x, fx) and (x_scale, fx_scale, fx_pow2_factor), such that (x, fx) suits the curve fitting methods.
 
         Roughly the following processing happens
-            x  = x_deltas / x_scale                      (such that median(x)==1.0)
-            fx = fx_orig / (fx_sign * fx_scale)
+            x  = x_deltas / x_scale                                  (such that median(x)==1.0)
+            fx = fx_orig * fx_pow2_factor / (fx_sign * fx_scale)
+
+        fx_pow2_factor is 1.0, unless all |fx_orig| are below 2**-500: it is then 2**600, so that fx_scale and the
+        values computed from it do not underflow to 0 for subnormal fx_orig. fx_scale is in the units of
+        fx_orig * fx_pow2_factor.
 
         The goal is to avoid ill-conditioning during curve fitting and have scaling such that we expect
         roughly ~1 values of parameter a, such that it is safe to impose bounds (_A_RANGE_MIN, _A_RANGE_MAX) on a.
@@ -99,11 +104,20 @@ class SingleRootOneSideAnalyser:
         x_scale = 2 * self.dx  # should coincide with median(x_deltas)
         x = self.x_deltas / x_scale
 
+        # scale f(x) up when all |f(x)| are below 2**-500, because the ratios f(x)/x below can underflow to 0 for
+        # subnormal f(x), which would make fx_scale 0; multiplying by a power of 2 is exact
+        fx_abs_max = float(np.max(np.abs(self.fx_values)))
+        if 0.0 < fx_abs_max < 2.0**-500:
+            fx_pow2_factor = 2.0**600
+        else:
+            fx_pow2_factor = 1.0
+        fx_values_scaled = self.fx_values * fx_pow2_factor
+
         # compute fx_scale
         # NOTE: Ideally we want to choose the fx_scale, knowing that we will use range_a=(_A_RANGE_MIN, _A_RANGE_MAX).
         #       So we will try to choose fx_scale such that for c=1.0, values of a ranging in 'range_a' can go
         #       through most of the data points.
-        fx_pos = self.fx_sign * self.fx_values  # these should (mostly) be positive values
+        fx_pos = self.fx_sign * fx_values_scaled  # these should (mostly) be positive values
         fx_x_ratios = [abs(fx / x) for fx, x in zip(fx_pos, x) if fx != 0]  # since not all fx==0, this is not empty
         if len(fx_x_ratios) > 0:
             # there's at least 1 non-zero value
@@ -117,10 +131,10 @@ class SingleRootOneSideAnalyser:
             fx_scale = 1.0
 
         # compute fx
-        fx = self.fx_values / (self.fx_sign * fx_scale)
+        fx = fx_values_scaled / (self.fx_sign * fx_scale)
 
         # return
-        return (x, fx), (x_scale, fx_scale)
+        return (x, fx), (x_scale, fx_scale, fx_pow2_factor)
 
     # --------------------------------------------------------------------------
     #  Parameter aggregation
@@ -159,7 +173,7 @@ class SingleRootOneSideAnalyser:
     def _f_min_max(self, z: float) -> tuple[float, float]:
         """Return (min,max)-values for estimated f(root + z*2*dx) based on (a,b,c)-params in uncertainty range."""
         scale = self.fx_sign * self.fx_scale
-        f_values = [scale * a * (b + (1 - b) * (z**c)) for a, b, c in self._abc_tuples]
+        f_values = [scale * a * (b + (1 - b) * (z**c)) / self.fx_pow2_factor for a, b, c in self._abc_tuples]
         return min(f_values), max(f_values)
 
     # --------------------------------------------------------------------------
@@ -175,11 +189,11 @@ class SingleRootOneSideAnalyser:
         # generate predictions based on optimal (a,b,c)
         a_opt, b_opt, c_opt = self._abc_opt
         gx_values = fitting_curve(self.x_pre, a_opt, b_opt, c_opt)
-        fx_values_fit = self.fx_sign * self.fx_scale * gx_values
+        fx_values_fit = self.fx_sign * self.fx_scale * gx_values  # in the units of fx_values * fx_pow2_factor
 
         # generate norms (based on avg(abs(.))) of error &
         norm_curve = np.average(np.abs(fx_values_fit))
-        norm_error = np.average(np.abs(fx_values_fit - self.fx_values))
+        norm_error = np.average(np.abs(fx_values_fit - self.fx_values * self.fx_pow2_factor))
 
         # map to score
         if norm_curve == 0.0:
