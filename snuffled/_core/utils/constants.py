@@ -6,6 +6,11 @@ import sys
 # ==================================================================================================
 EPS = sys.float_info.epsilon  # 2**-52 for float64
 
+# SMALLEST_NORMAL_FLOAT is the smallest positive normal float (2**-1022 for float64). Below SMALLEST_NORMAL_FLOAT,
+# the float spacing no longer shrinks with the magnitude: every subnormal float is a multiple of 2**-1074, the
+# smallest positive float.
+SMALLEST_NORMAL_FLOAT = sys.float_info.min
+
 # f(x) magnitudes are clipped to +/- FX_CLIP at the sampling boundary so +/-inf never reaches the
 # analysis kernels (inf - inf = nan would otherwise poison them). Invariant: FX_CLIP**2 == eps*max,
 # i.e. a squared clipped value sits a full 52-bit mantissa below overflow -- safe under squaring and

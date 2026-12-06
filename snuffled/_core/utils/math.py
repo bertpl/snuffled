@@ -29,6 +29,9 @@ def smooth_sign(x: float, inner_tol: float, outer_tol: float) -> float:
 
     When inner_tol > 0, the caller must pass outer_tol > 0: with outer_tol == 0, this correction sets both tolerances
     to 0.
+
+    The result does not change when x and both tolerances are multiplied by the same power of 2, also for
+    subnormal tolerances.
     """
     if x == 0:
         return 0
@@ -37,6 +40,17 @@ def smooth_sign(x: float, inner_tol: float, outer_tol: float) -> float:
         return np.sign(x)
     # split off sign and add back later
     x_abs, x_sign = abs(x), np.sign(x)
+
+    # if both tolerances are below 2**-500, multiply x_abs and both tolerances by 2**600, so that the products
+    # 0.25*outer_tol and inner_tol*outer_tol further down cannot underflow to 0;
+    # the result depends only on the ratios of x_abs, inner_tol and outer_tol, and multiplying by a power of 2 is
+    # exact, so this scaling leaves the result unchanged; after scaling, both tolerances stay below 2**100, so their
+    # products cannot overflow, and an x_abs that overflows to inf takes the x_abs >= 100*outer_tol shortcut below
+    # and still gives 1.0
+    if max(inner_tol, outer_tol) < 2.0**-500:
+        x_abs *= 2.0**600
+        inner_tol *= 2.0**600
+        outer_tol *= 2.0**600
 
     # process inner_tol or outer_tol
     if inner_tol == 0:
@@ -70,6 +84,7 @@ def smooth_sign(x: float, inner_tol: float, outer_tol: float) -> float:
 
 @numba.njit
 def smooth_sign_array(x: np.ndarray, inner_tol: np.ndarray, outer_tol: np.ndarray) -> np.ndarray:
+    """Apply smooth_sign() element-wise to equally sized arrays."""
     result = np.zeros_like(x)
     for i in range(len(x)):
         result[i] = smooth_sign(x[i], inner_tol[i], outer_tol[i])

@@ -6,7 +6,7 @@ from typing import overload
 import numpy as np
 
 from snuffled._core.models.root_analysis import Root
-from snuffled._core.utils.constants import EPS, FX_CLIP
+from snuffled._core.utils.constants import EPS, FX_CLIP, SMALLEST_NORMAL_FLOAT
 from snuffled._core.utils.math import smooth_sign_array
 from snuffled._core.utils.rng import sample_without_replacement
 from snuffled._core.utils.rng_seed import RngSeed
@@ -211,18 +211,21 @@ class FunctionSampler:
         """Return (n_fun_samples,)-sized array with absolute (>0) LOCAL tolerance values.
 
         These represent the tolerance wrt numerical rounding errors on a LOCAL per-sample basis, i.e. computed
-        based on the magnitude of each f(x) sample.
+        based on the magnitude of each f(x) sample; a magnitude below SMALLEST_NORMAL_FLOAT is raised to
+        SMALLEST_NORMAL_FLOAT, because below it the float spacing stops shrinking, while rel_tol*|f(x)| keeps
+        shrinking and rounds to 0 for most subnormal f(x) samples.
         """
-        return self.rel_tol * abs(self.fx_values)
+        return self.rel_tol * np.maximum(abs(self.fx_values), SMALLEST_NORMAL_FLOAT)
 
     @cached_property
     def tol_array_global(self) -> np.ndarray:
         """Return (n_fun_samples,)-sized array with absolute (>0) GLOBAL tolerance values.
 
         These represent the tolerance wrt numerical rounding errors on a GLOBAL basis, i.e. computed based on the
-        overall (~maximum) magnitude of f(x).  This is a constant array.
+        overall (~maximum) magnitude of f(x), raised to SMALLEST_NORMAL_FLOAT if it is smaller, so that the tolerance
+        does not shrink below the float spacing when all f(x) values are subnormal.  This is a constant array.
         """
-        return np.full(self.n_fun_samples, self.rel_tol * self.robust_estimated_fx_max)
+        return np.full(self.n_fun_samples, self.rel_tol * max(self.robust_estimated_fx_max, SMALLEST_NORMAL_FLOAT))
 
     @cached_property
     def fx_diff_smooth_sign(self) -> np.ndarray:
