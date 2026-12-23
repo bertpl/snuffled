@@ -43,7 +43,7 @@ if [ ! -f ./images/splash/_splash_without_version.png ]; then
          +append "./images/_header.mpc"
   magick "./images/_splash_blended.mpc" "./images/_header.mpc" -gravity North -geometry +0+5 -composite "./images/_temp.mpc"
 
-  # add slogan and description at the bottom left
+  # add tagline and description at the bottom left
   magick "./images/_temp.mpc" -gravity NorthWest -fill "#ffffff" \
          -font "./images/splash/google_fonts_montserrat_bold.ttf" -pointsize 134 \
          -annotate +256+1568 "Some roots are harder" \
@@ -56,7 +56,8 @@ if [ ! -f ./images/splash/_splash_without_version.png ]; then
 fi
 
 # --- add version info ---
-# the shadow behind the version is a blurred, partly transparent copy of the text, which matches the shadow of the logo
+# the shadow behind the version is a blurred, partly transparent copy of the version text,
+# so that it looks like the shadow of the logo in splash.png
 magick "./images/splash/_splash_without_version.png" \
        \( -size 4864x2304 xc:none -font "./images/splash/google_fonts_montserrat_bold.ttf" -pointsize 128 \
           -gravity West -fill "black" -annotate +262-304 "${DISPLAY_VERSION}" \
@@ -67,7 +68,8 @@ magick "./images/splash/_splash_without_version.png" \
        -quality 90 -define webp:lossless=false "./images/splash_with_version.webp"
 
 # --- clean up ---
-# -f, because no temporary files exist when only the version is added
+# use -f, because rm fails without it when there are no temporary files: the script creates none
+# when _splash_without_version.png already exists
 echo "Cleaning up..."
 rm -f ./images/*.mpc
 rm -f ./images/*.cache
