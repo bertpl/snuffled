@@ -78,7 +78,7 @@ def test_function_analyser_flat_intervals(fun: Callable[[float], float], min_sco
     analyser = FunctionAnalyser(sampler)
 
     # --- act --------------------------
-    flat_score = analyser.extract(FunctionProperty.FLAT_INTERVALS)
+    flat_score = analyser.extract_property(FunctionProperty.FLAT_INTERVALS)
 
     # --- assert -----------------------
     assert min_score <= flat_score <= max_score
@@ -110,7 +110,7 @@ def test_function_analyser_flat_intervals_trend_1():
                 n_fun_samples=10_000,
                 rel_tol_scale=10.0,
             )
-        ).extract(FunctionProperty.FLAT_INTERVALS)
+        ).extract_property(FunctionProperty.FLAT_INTERVALS)
         for x0 in np.linspace(-0.95, 0.95, 100)
     ]
 
@@ -148,7 +148,7 @@ def test_function_analyser_flat_intervals_trend_2():
                 n_fun_samples=10_000,
                 rel_tol_scale=10.0,
             )
-        ).extract(FunctionProperty.FLAT_INTERVALS)
+        ).extract_property(FunctionProperty.FLAT_INTERVALS)
         for c in np.linspace(1, 20, 100)
     ]
 
@@ -186,7 +186,7 @@ def test_function_analyser_flat_intervals_trend_3():
                 n_fun_samples=10_000,
                 rel_tol_scale=10.0,
             )
-        ).extract(FunctionProperty.FLAT_INTERVALS)
+        ).extract_property(FunctionProperty.FLAT_INTERVALS)
         for c in c_values
     ]
 

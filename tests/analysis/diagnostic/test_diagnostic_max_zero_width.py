@@ -59,7 +59,7 @@ def test_function_analyser_max_zero_width(fun: Callable[[float], float], max_wid
     analyser = DiagnosticAnalyser(sampler)
 
     # --- act --------------------------
-    max_width = analyser.extract(Diagnostic.MAX_ZERO_WIDTH)
+    max_width = analyser.extract_property(Diagnostic.MAX_ZERO_WIDTH)
 
     # --- assert -----------------------
     assert max_width_lb <= max_width <= max_width_ub
@@ -100,7 +100,7 @@ def test_max_zero_width_rootless_is_zero(fun: Callable[[float], float]):
     analyser = DiagnosticAnalyser(sampler)
 
     # --- act --------------------------
-    max_width = analyser.extract(Diagnostic.MAX_ZERO_WIDTH)
+    max_width = analyser.extract_property(Diagnostic.MAX_ZERO_WIDTH)
 
     # --- assert -----------------------
     assert max_width == 0.0

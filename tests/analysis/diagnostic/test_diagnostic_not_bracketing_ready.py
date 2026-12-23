@@ -51,7 +51,7 @@ def test_function_analyser_not_bracketing_ready(fun: Callable[[float], float], e
     analyser = DiagnosticAnalyser(sampler)
 
     # --- act --------------------------
-    result = analyser.extract(Diagnostic.INTERVAL_NOT_BRACKETING_READY)
+    result = analyser.extract_property(Diagnostic.INTERVAL_NOT_BRACKETING_READY)
 
     # --- assert -----------------------
     assert result == expected_result

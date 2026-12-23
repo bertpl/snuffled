@@ -56,7 +56,7 @@ def test_diagnostic_analyser_no_zeros_detected(fun: Callable[[float], float], ex
     analyser = DiagnosticAnalyser(sampler)
 
     # --- act --------------------------
-    result = analyser.extract(Diagnostic.NO_ZEROS_DETECTED)
+    result = analyser.extract_property(Diagnostic.NO_ZEROS_DETECTED)
 
     # --- assert -----------------------
     assert result == expected_result

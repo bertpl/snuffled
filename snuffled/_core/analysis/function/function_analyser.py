@@ -1,4 +1,5 @@
 import math
+from functools import cached_property
 
 import numpy as np
 
@@ -21,19 +22,10 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     # --------------------------------------------------------------------------
     #  Main Implementation
     # --------------------------------------------------------------------------
-    def supported_properties(self) -> list[str]:
-        return [
-            FunctionProperty.HIGH_DYNAMIC_RANGE,
-            FunctionProperty.MANY_ZEROES,
-            FunctionProperty.FLAT_INTERVALS,
-            FunctionProperty.NON_MONOTONIC,
-            FunctionProperty.DISCONTINUOUS,  # this goes last to benefit from sampling of earlier properties
-        ]
-
     def _new_named_array(self) -> SnuffledFunctionProperties:
         return SnuffledFunctionProperties()
 
-    def _extract(self, prop: str) -> float:
+    def extract_property(self, prop: str) -> float:
         match prop:
             case FunctionProperty.HIGH_DYNAMIC_RANGE:
                 return self._extract_high_dynamic_range()
@@ -44,7 +36,7 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
             case FunctionProperty.NON_MONOTONIC:
                 return self._extract_non_monotonic()
             case FunctionProperty.DISCONTINUOUS:
-                return self._extract_discontinuous()
+                return self._discontinuity_score
             case _:
                 raise ValueError(f"Property {prop} not supported")
 
@@ -123,7 +115,13 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         fx_sign = self.function_sampler.fx_diff_smooth_sign
         return 1.0 - float(np.mean(abs(fx_sign)))
 
-    def _extract_discontinuous(self) -> float:
+    @cached_property
+    def _discontinuity_score(self) -> float:
+        """Return the discontinuity score, which starts from every sample taken so far.
+
+        The score is computed only once, because computing it takes more samples, so a second computation would
+        start from more samples and give another value.
+        """
         return discontinuity_score(
             function_sampler=self.function_sampler,
             n_samples=self.function_sampler.n_fun_samples,

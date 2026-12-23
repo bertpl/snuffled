@@ -149,7 +149,9 @@ def test_single_root_two_side_analyser_all_props(
 
     # --- assert -----------------------
     for root_prop, (min_value, max_value) in expectations.items():
-        assert min_value <= analyser.extract(root_prop) <= max_value, f"{root_prop} not in [{min_value},{max_value}]"
+        assert min_value <= analyser.extract_property(root_prop) <= max_value, (
+            f"{root_prop} not in [{min_value},{max_value}]"
+        )
 
 
 @pytest.mark.parametrize(
@@ -182,7 +184,7 @@ def test_single_root_two_side_analyser_asymmetric_linear(
 
     # --- act --------------------------
     analyser = SingleRootTwoSideAnalyser(sampler, root, n_root_samples=100, rng_seed=RngSeed(1234))
-    value = analyser.extract(RootProperty.ASYMMETRIC)
+    value = analyser.extract_property(RootProperty.ASYMMETRIC)
 
     # --- assert -----------------------
     assert min_value <= value <= max_value, f"RootProperty.ASYMMETRIC not in [{min_value},{max_value}]"
@@ -220,7 +222,7 @@ def test_single_root_two_side_analyser_asymmetric_nonlinear(
 
     # --- act --------------------------
     analyser = SingleRootTwoSideAnalyser(sampler, root, n_root_samples=100, rng_seed=RngSeed(1234))
-    value = analyser.extract(RootProperty.ASYMMETRIC)
+    value = analyser.extract_property(RootProperty.ASYMMETRIC)
 
     # --- assert -----------------------
     assert min_value <= value <= max_value, f"RootProperty.ASYMMETRIC not in [{min_value},{max_value}]"

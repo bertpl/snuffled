@@ -134,24 +134,22 @@ class FunctionSampler:
         else:
             return raw
 
+    def sample_grid_and_find_roots(self) -> None:
+        """Evaluate the function on every point of x_values, and find its roots.
+
+        Only the first call does any work, because `fx_values` and `roots` are cached.
+        """
+        _ = self.fx_values
+        _ = self.roots
+
     @property
     def saw_nan(self) -> bool:
-        """Return True if the function returned NaN for any sampled point.
-
-        The first read of this property, or of fx_values, evaluates the function on every point of x_values, so
-        the flag covers them.
-        """
-        _ = self.fx_values  # evaluate the function on every point of x_values first, so the flag covers them
+        """Return True if the function has returned NaN for any point sampled so far."""
         return self._saw_nan
 
     @property
     def saw_inf(self) -> bool:
-        """Return True if the function returned +-inf for any sampled point.
-
-        The first read of this property, or of fx_values, evaluates the function on every point of x_values, so
-        the flag covers them.
-        """
-        _ = self.fx_values  # evaluate the function on every point of x_values first, so the flag covers them
+        """Return True if the function has returned +-inf for any point sampled so far."""
         return self._saw_inf
 
     @cached_property
@@ -181,10 +179,6 @@ class FunctionSampler:
         only hold information related to the initial multiscale sampling.
         """
         return list(self._fun_cache.items())
-
-    def function_cache_size(self) -> int:
-        """Return number of values in function cache."""
-        return len(self._fun_cache)
 
     @cached_property
     def fx_diff_values(self) -> np.ndarray:
