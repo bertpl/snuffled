@@ -117,10 +117,13 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
 
     @cached_property
     def _discontinuity_score(self) -> float:
-        """Return the discontinuity score, which starts from every sample taken so far.
+        """Return the discontinuity score, computed from every sample taken so far and extra samples near the jumps.
 
-        The score is computed only once, because computing it takes more samples, so a second computation would
-        start from more samples and give another value.
+        The sample grid has to be evaluated before the first read: without any samples, the score is 0.0 for
+        every function.
+
+        The score is cached, because its computation adds samples to the function cache. A second computation would
+        start from those added samples too, and give another value.
         """
         return discontinuity_score(
             function_sampler=self.function_sampler,

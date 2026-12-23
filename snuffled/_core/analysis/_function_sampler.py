@@ -76,10 +76,10 @@ class FunctionSampler:
         self._fun_cache: dict[float, float] = {}
 
         # --- non-finite tracking ----------------
-        # set in _eval() when the function returns NaN / +-inf for a sampled point; read by the
+        # True once the function has returned NaN / +-inf for any point sampled so far; set in _eval(), read by the
         # NAN_VALUES_DETECTED / INF_VALUES_DETECTED diagnostics.
-        self._saw_nan = False
-        self._saw_inf = False
+        self.saw_nan = False
+        self.saw_inf = False
 
     # --------------------------------------------------------------------------
     #  Low-level generic functionality
@@ -116,18 +116,18 @@ class FunctionSampler:
     def _eval(self, x: float) -> float:
         """Evaluate fun(x), sanitizing non-finite results so no NaN / +-inf reaches the analysis kernels.
 
-        NaN -> FX_CLIP (and _saw_nan set: per the NAN_VALUES_DETECTED contract, all other metrics are
+        NaN -> FX_CLIP (and saw_nan set: per the NAN_VALUES_DETECTED contract, all other metrics are
         then unspecified). We use FX_CLIP rather than 0.0 only to avoid introducing a fake zero-region
         that would re-trigger the high-dynamic-range divide-by-zero; the exact value is otherwise
-        immaterial. +-inf -> sign * FX_CLIP (and _saw_inf set); finite magnitudes above FX_CLIP are
+        immaterial. +-inf -> sign * FX_CLIP (and saw_inf set); finite magnitudes above FX_CLIP are
         clipped too (arithmetic safety), without setting a flag.
         """
         raw = float(self._fun(x))
         if math.isnan(raw):
-            self._saw_nan = True
+            self.saw_nan = True
             return FX_CLIP
         elif math.isinf(raw):
-            self._saw_inf = True
+            self.saw_inf = True
             return math.copysign(FX_CLIP, raw)
         elif abs(raw) > FX_CLIP:
             return math.copysign(FX_CLIP, raw)
@@ -141,16 +141,6 @@ class FunctionSampler:
         """
         _ = self.fx_values
         _ = self.roots
-
-    @property
-    def saw_nan(self) -> bool:
-        """Return True if the function has returned NaN for any point sampled so far."""
-        return self._saw_nan
-
-    @property
-    def saw_inf(self) -> bool:
-        """Return True if the function has returned +-inf for any point sampled so far."""
-        return self._saw_inf
 
     @cached_property
     def x_values(self) -> np.ndarray:

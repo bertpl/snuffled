@@ -120,31 +120,6 @@ def test_snuffler_accepts_numpy_integer_seed():
     assert np.array_equal(props_int.as_array(), props_numpy.as_array())
 
 
-def test_snuffler_extract_all_smoke():
-    """extract_all() completes at tiny sample counts.
-
-    This test covers the lines of the whole-pipeline test below, which runs only under JIT.
-    """
-    # --- arrange ----------------------
-    snuffler = Snuffler(
-        fun=lambda x: x,
-        x_min=-1.0,
-        x_max=1.0,
-        dx=1e-10,
-        seed=42,
-        n_fun_samples=100,
-        n_roots=10,
-        n_root_samples=10,
-        rel_tol_scale=10.0,
-    )
-
-    # --- act --------------------------
-    _ = snuffler.extract_all()
-
-    # --- assert -----------------------
-    # if it doesn't fail, that's good enough for this test
-
-
 @only_with_numba_jit
 def test_snuffler_extract_all():
     # --- arrange ----------------------
@@ -167,7 +142,7 @@ def test_snuffler_extract_all():
 #  Order of the analyses
 # ==================================================================================================
 def _f_small_jump_at_root(x: float) -> float:
-    """Return a line with a jump of 2e-3 through 0 at x = 0.1, which is 1/1001 of its total rise over [-1, 1]."""
+    """Return a line that jumps through 0 at x = 0.1. The jump of 2e-3 is 1/1001 of the total rise over [-1, 1]."""
     if x >= 0.1:
         return (x - 0.1) + 1e-3
     else:
@@ -190,11 +165,6 @@ def _f_nan_at_root(x: float) -> float:
         return math.nan
     else:
         return x
-
-
-def _f_oscillating(x: float) -> float:
-    """Return sin(200*x), which has 127 roots in [-1, 1]."""
-    return math.sin(200 * x)
 
 
 def _new_snuffler(fun: Callable[[float], float], n_fun_samples: int, seed: int = 42) -> Snuffler:
@@ -238,27 +208,46 @@ def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
 # ==================================================================================================
 #  Repeated and combined calls
 # ==================================================================================================
-@pytest.mark.parametrize("fun", [_f_small_jump_at_root, _f_nan_beside_jump, _f_nan_at_root, _f_oscillating])
+@pytest.mark.parametrize(
+    "fun",
+    [
+        _f_small_jump_at_root,
+        _f_nan_beside_jump,
+        _f_nan_at_root,
+        lambda x: math.sin(200 * x),  # more roots than n_roots, so the analysis draws a subset of them
+    ],
+)
 def test_snuffler_extract_all_does_not_depend_on_earlier_calls(fun: Callable[[float], float]):
     """extract_all() returns the same values when called first, a second time, and after extract_diagnostics()."""
     # --- arrange ----------------------
     snuffler = _new_snuffler(fun, n_fun_samples=100)
-    snuffler_diagnostics_first = _new_snuffler(fun, n_fun_samples=100)
+    diagnostics_first_snuffler = _new_snuffler(fun, n_fun_samples=100)
 
     # --- act --------------------------
     props_first = snuffler.extract_all()
     props_second = snuffler.extract_all()
-    _ = snuffler_diagnostics_first.extract_diagnostics()
-    props_after_diagnostics = snuffler_diagnostics_first.extract_all()
+    _ = diagnostics_first_snuffler.extract_diagnostics()
+    props_after_diagnostics = diagnostics_first_snuffler.extract_all()
 
     # --- assert -----------------------
     assert props_second == props_first
     assert props_after_diagnostics == props_first
 
 
-@pytest.mark.parametrize("fun", [_f_small_jump_at_root, _f_nan_at_root, _f_oscillating, lambda x: 1.0 + x * x])
+@pytest.mark.parametrize(
+    "fun",
+    [
+        _f_small_jump_at_root,
+        _f_nan_at_root,
+        lambda x: math.sin(200 * x),  # more roots than n_roots, so the analysis draws a subset of them
+        lambda x: 1.0 + x * x,
+    ],
+)
 def test_snuffler_extract_diagnostics_equals_diagnostics_of_extract_all(fun: Callable[[float], float]):
-    """extract_diagnostics() returns the diagnostics of extract_all(), also when it is called after extract_all()."""
+    """extract_diagnostics() returns the diagnostics of extract_all(), also when it is called after extract_all().
+
+    `_f_nan_beside_jump` is left out, because only the discontinuity score of extract_all() samples its NaN.
+    """
     # --- arrange ----------------------
     snuffler = _new_snuffler(fun, n_fun_samples=100)
 

@@ -137,12 +137,15 @@ def test_extract_all_pole_has_finite_discontinuity():
         (float("inf"), Diagnostic.INF_VALUES_DETECTED),
     ],
 )
-@pytest.mark.parametrize("extract", [Snuffler.extract_all, Snuffler.extract_diagnostics])
+@pytest.mark.parametrize("extraction_method", [Snuffler.extract_all, Snuffler.extract_diagnostics])
 def test_non_finite_hit_only_in_root_finding_is_flagged(
-    extract: Callable[[Snuffler], SnuffledProperties | SnuffledDiagnostics], bad: float, diagnostic: Diagnostic
+    extraction_method: Callable[[Snuffler], SnuffledProperties | SnuffledDiagnostics],
+    bad: float,
+    diagnostic: Diagnostic,
 ):
     """Both extraction methods flag a NaN or inf in a narrow band around the root, which the coarse grid misses."""
 
+    # --- arrange ----------------------
     def fun(x: float) -> float:
         if abs(x) < 1e-7:
             return bad
@@ -150,7 +153,7 @@ def test_non_finite_hit_only_in_root_finding_is_flagged(
             return x
 
     # --- act --------------------------
-    result = extract(
+    result = extraction_method(
         Snuffler(fun=fun, x_min=-1.0, x_max=1.0, dx=1e-9, seed=42, n_fun_samples=10, n_roots=10, n_root_samples=10)
     )
 

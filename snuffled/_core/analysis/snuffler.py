@@ -60,12 +60,14 @@ class Snuffler:
     # --------------------------------------------------------------------------
     def extract_all(self) -> SnuffledProperties:
         """Extract every root property, function property and diagnostic."""
-        # The analyses read the sample grid and the roots. Root finding also narrows each jump through 0 down to
-        # neighboring floats, so the discontinuity score recognizes jumps that the grid alone is too coarse for.
+        # The analyses read the sample grid and the roots. Root finding also narrows the interval around each jump
+        # through 0 down to 2 neighboring floats. The discontinuity score needs those 2 samples to recognize a small
+        # jump, because the grid alone is too coarse to show it.
         self.function_sampler.sample_grid_and_find_roots()
 
-        # These 2 can run in either order: the discontinuity score starts from every sample taken so far, but the
-        # samples around each root hardly change it.
+        # The root analysis and the function analysis can run in either order. The discontinuity score does start
+        # from every sample taken so far, but the samples that the root analysis adds around each root hardly change
+        # the score.
         root_props = self._roots_analyser.extract_all()
         function_props = self._function_analyser.extract_all()
 
