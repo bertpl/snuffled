@@ -4,7 +4,7 @@ import numpy as np
 
 from snuffled._core.analysis._function_sampler import FunctionSampler
 from snuffled._core.analysis._property_extractor import PropertyExtractor
-from snuffled._core.models import SnuffledRootProperties
+from snuffled._core.models import RootProperty, SnuffledRootProperties
 from snuffled._core.utils.rng_seed import RngSeed
 from snuffled._core.utils.validation import require_min_n_samples
 
@@ -31,11 +31,11 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
     def _new_named_array(self) -> SnuffledRootProperties:
         return SnuffledRootProperties()
 
-    def _extract(self, prop: str) -> float:
+    def extract_property(self, prop: str) -> float:
         self._ensure_all_roots_analysed()
 
         # compute overall score
-        if prop in self.supported_properties():
+        if prop in RootProperty:
             # take average of this property over all analysed roots
             if len(self._root_analyses) > 0:
                 return float(np.mean([root_props[prop] for root_props in self._root_analyses.values()]))

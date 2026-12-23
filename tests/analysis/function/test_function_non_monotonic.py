@@ -71,7 +71,7 @@ def test_function_analyser_non_monotonic(fun: Callable[[float], float], min_scor
     )
     analyser = FunctionAnalyser(sampler)
     # --- act --------------------------
-    non_monotonic_score = analyser.extract(FunctionProperty.NON_MONOTONIC)
+    non_monotonic_score = analyser.extract_property(FunctionProperty.NON_MONOTONIC)
 
     # --- assert -----------------------
     assert min_score - 0.05 <= non_monotonic_score <= max_score + 0.05
@@ -104,7 +104,7 @@ def test_function_analyser_non_monotonic_trend_1():
                 n_fun_samples=10_000,
                 rel_tol_scale=10.0,
             )
-        ).extract(FunctionProperty.NON_MONOTONIC)
+        ).extract_property(FunctionProperty.NON_MONOTONIC)
         for c in [10**e for e in np.linspace(-1, 10, 20)]
     ]
 
@@ -138,7 +138,7 @@ def test_function_analyser_non_monotonic_trend_2():
                 n_fun_samples=10_000,
                 rel_tol_scale=10.0,
             )
-        ).extract(FunctionProperty.NON_MONOTONIC)
+        ).extract_property(FunctionProperty.NON_MONOTONIC)
         for c in [10**e for e in np.linspace(-20, 20, 20)]
     ]
 
@@ -172,7 +172,7 @@ def test_function_analyser_non_monotonic_trend_3():
                 n_fun_samples=10_000,
                 rel_tol_scale=10.0,
             )
-        ).extract(FunctionProperty.NON_MONOTONIC)
+        ).extract_property(FunctionProperty.NON_MONOTONIC)
         for c in [10**e for e in np.linspace(0, 10, 11)]
     ]
 

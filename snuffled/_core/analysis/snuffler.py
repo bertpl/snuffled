@@ -1,19 +1,18 @@
 import operator
 from collections.abc import Callable
 
-from snuffled._core.models import SnuffledProperties
+from snuffled._core.models import SnuffledDiagnostics, SnuffledProperties
 from snuffled._core.utils.constants import DEFAULT_N_FUN_SAMPLES, DEFAULT_N_ROOT_SAMPLES, DEFAULT_N_ROOTS
 from snuffled._core.utils.rng_seed import RngSeed
 
 from ._function_sampler import FunctionSampler
-from ._property_extractor import PropertyExtractor
 from .diagnostic import DiagnosticAnalyser
 from .function import FunctionAnalyser
 from .roots import RootsAnalyser
 
 
-class Snuffler(PropertyExtractor[SnuffledProperties]):
-    """Analyze a function, returning SnuffledRootProperties, SnuffledFunctionProperties, or all SnuffledProperties.
+class Snuffler:
+    """Analyze a function on an interval, and score the properties that make its roots hard to find.
 
     Non-finite function values are handled at the sampling boundary so analysis never crashes:
       - ``+-inf`` is clipped to ``+-FX_CLIP`` and still characterized (a pole reads as discontinuous);
@@ -51,35 +50,41 @@ class Snuffler(PropertyExtractor[SnuffledProperties]):
         """
         rng_seed = RngSeed(operator.index(seed))
         function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots, rel_tol_scale)
-        super().__init__(function_sampler)
+        self.function_sampler = function_sampler
         self._function_analyser = FunctionAnalyser(function_sampler)
         self._roots_analyser = RootsAnalyser(function_sampler, n_root_samples, rng_seed)
         self._diagnostics_analyser = DiagnosticAnalyser(function_sampler)
 
     # --------------------------------------------------------------------------
-    #  Main Implementation
+    #  Main API
     # --------------------------------------------------------------------------
-    def _new_named_array(self) -> SnuffledProperties:
-        return SnuffledProperties()
+    def extract_all(self) -> SnuffledProperties:
+        """Extract every root property, function property and diagnostic."""
+        # The analyses read the sample grid and the roots. Where the function jumps across 0, root finding also samples
+        # the 2 neighboring floats between which the jump lies. The discontinuity score needs those 2 samples to
+        # recognize a small jump, because the grid alone is too coarse to show it.
+        self.function_sampler.sample_grid_and_find_roots()
 
-    def supported_properties(self) -> list[str]:
-        """Order the extraction so shared sampling is done before it's needed.
+        # The root analysis and the function analysis can run in either order. The function analysis computes the
+        # discontinuity score from every sample taken so far, but the samples that the root analysis adds around each
+        # root hardly change that score.
+        root_props = self._roots_analyser.extract_all()
+        function_props = self._function_analyser.extract_all()
 
-        Root then function analysis run first (function still benefits from the roots' samples); the
-        diagnostics come last so the NAN_VALUES_DETECTED / INF_VALUES_DETECTED flags reflect every
-        f(x) the deeper analyses evaluated (root bisection, discontinuity zoom), not just the initial
-        multi-scale grid.
+        # The diagnostics come last: the NaN and inf flags cover every sample taken so far, so every analysis that
+        # takes samples has to run before the diagnostics.
+        diagnostics = self._diagnostics_analyser.extract_all()
+
+        return SnuffledProperties(function_props=function_props, root_props=root_props, diagnostics=diagnostics)
+
+    def extract_diagnostics(self) -> SnuffledDiagnostics:
+        """Extract only the diagnostics, which is faster than `extract_all()` because it skips the other analyses.
+
+        `NAN_VALUES_DETECTED` and `INF_VALUES_DETECTED` cover every point at which this `Snuffler` has evaluated the
+        function. Without an earlier call of `extract_all()`, those are the points of the sample grid and of root
+        finding, so the 2 flags miss a NaN or +-inf at a point that only the other analyses of `extract_all()`
+        would sample.
         """
-        roots_props = self._roots_analyser.supported_properties()
-        function_props = self._function_analyser.supported_properties()
-        diagnostic_props = self._diagnostics_analyser.supported_properties()
-
-        return roots_props + function_props + diagnostic_props
-
-    def _extract(self, prop: str) -> float:
-        # Property names are StrEnum members, which equal their plain-string values, so the
-        # membership test against `supported_properties()` accepts both a member and its string.
-        for analyser in (self._roots_analyser, self._function_analyser, self._diagnostics_analyser):
-            if prop in analyser.supported_properties():
-                return analyser.extract(prop)
-        raise ValueError(f"Property {prop} not supported.")
+        # the NaN and inf flags cover every sample taken so far, so the function is sampled first
+        self.function_sampler.sample_grid_and_find_roots()
+        return self._diagnostics_analyser.extract_all()

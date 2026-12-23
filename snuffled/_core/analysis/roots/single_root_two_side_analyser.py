@@ -71,7 +71,7 @@ class SingleRootTwoSideAnalyser(PropertyExtractor[SnuffledRootProperties]):
     def _new_named_array(self) -> SnuffledRootProperties:
         return SnuffledRootProperties()
 
-    def _extract(self, prop: str) -> float:
+    def extract_property(self, prop: str) -> float:
         match prop:
             case RootProperty.ILL_BEHAVED:
                 return self._extract_ill_behaved()

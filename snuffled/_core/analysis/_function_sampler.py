@@ -76,10 +76,9 @@ class FunctionSampler:
         self._fun_cache: dict[float, float] = {}
 
         # --- non-finite tracking ----------------
-        # set in _eval() when the function returns NaN / +-inf for a sampled point; read by the
-        # NAN_VALUES_DETECTED / INF_VALUES_DETECTED diagnostics.
-        self._saw_nan = False
-        self._saw_inf = False
+        # each flag is True once the function has returned NaN / +-inf for any point sampled so far
+        self.saw_nan = False
+        self.saw_inf = False
 
     # --------------------------------------------------------------------------
     #  Low-level generic functionality
@@ -116,43 +115,31 @@ class FunctionSampler:
     def _eval(self, x: float) -> float:
         """Evaluate fun(x), sanitizing non-finite results so no NaN / +-inf reaches the analysis kernels.
 
-        NaN -> FX_CLIP (and _saw_nan set: per the NAN_VALUES_DETECTED contract, all other metrics are
+        NaN -> FX_CLIP (and saw_nan set: per the NAN_VALUES_DETECTED contract, all other metrics are
         then unspecified). We use FX_CLIP rather than 0.0 only to avoid introducing a fake zero-region
         that would re-trigger the high-dynamic-range divide-by-zero; the exact value is otherwise
-        immaterial. +-inf -> sign * FX_CLIP (and _saw_inf set); finite magnitudes above FX_CLIP are
+        immaterial. +-inf -> sign * FX_CLIP (and saw_inf set); finite magnitudes above FX_CLIP are
         clipped too (arithmetic safety), without setting a flag.
         """
         raw = float(self._fun(x))
         if math.isnan(raw):
-            self._saw_nan = True
+            self.saw_nan = True
             return FX_CLIP
         elif math.isinf(raw):
-            self._saw_inf = True
+            self.saw_inf = True
             return math.copysign(FX_CLIP, raw)
         elif abs(raw) > FX_CLIP:
             return math.copysign(FX_CLIP, raw)
         else:
             return raw
 
-    @property
-    def saw_nan(self) -> bool:
-        """Return True if the function returned NaN for any sampled point.
+    def sample_grid_and_find_roots(self) -> None:
+        """Evaluate the function on every point of x_values, and find its roots.
 
-        The first read of this property, or of fx_values, evaluates the function on every point of x_values, so
-        the flag covers them.
+        Only the first call does any work, because `fx_values` and `roots` are cached.
         """
-        _ = self.fx_values  # evaluate the function on every point of x_values first, so the flag covers them
-        return self._saw_nan
-
-    @property
-    def saw_inf(self) -> bool:
-        """Return True if the function returned +-inf for any sampled point.
-
-        The first read of this property, or of fx_values, evaluates the function on every point of x_values, so
-        the flag covers them.
-        """
-        _ = self.fx_values  # evaluate the function on every point of x_values first, so the flag covers them
-        return self._saw_inf
+        _ = self.fx_values
+        _ = self.roots
 
     @cached_property
     def x_values(self) -> np.ndarray:
@@ -181,10 +168,6 @@ class FunctionSampler:
         only hold information related to the initial multiscale sampling.
         """
         return list(self._fun_cache.items())
-
-    def function_cache_size(self) -> int:
-        """Return number of values in function cache."""
-        return len(self._fun_cache)
 
     @cached_property
     def fx_diff_values(self) -> np.ndarray:

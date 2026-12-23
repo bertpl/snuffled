@@ -74,7 +74,7 @@ def test_function_analyser_discontinuity(fun: Callable[[float], float], min_scor
     _ = sampler.fx_values
 
     # --- act --------------------------
-    discontinuity_score = analyser.extract(FunctionProperty.DISCONTINUOUS)
+    discontinuity_score = analyser.extract_property(FunctionProperty.DISCONTINUOUS)
 
     # --- assert -----------------------
     assert min_score <= discontinuity_score <= max_score

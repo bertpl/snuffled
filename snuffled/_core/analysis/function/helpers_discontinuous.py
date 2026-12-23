@@ -68,7 +68,7 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
         accurately in isolation.
 
         Overall flow
-          1) start with x_i, fx_i values     (reusing the multiscale sampling used for other properties)
+          1) start with x_i, fx_i values     (every sample taken so far, by any analysis)
           2) iterate until stopping criterion is reached (max iters, max f evals, ...) ...
               a) select k intervals with largest dfx_i and dx_i > dx_min as candidates to be further investigated
               b) for the midpoints of the selected intervals, compute additional samples f(x_j) and add those to

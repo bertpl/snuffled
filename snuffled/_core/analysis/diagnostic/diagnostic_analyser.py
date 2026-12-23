@@ -6,7 +6,11 @@ from snuffled._core.models.properties import Diagnostic, SnuffledDiagnostics
 
 
 class DiagnosticAnalyser(PropertyExtractor[SnuffledDiagnostics]):
-    """Extract the diagnostics of a sampled function; `Diagnostic` describes what each value means."""
+    """Extract the diagnostics of a sampled function; `Diagnostic` describes what each value means.
+
+    The NaN and inf flags cover only the points at which `function_sampler` has already evaluated the function, so
+    the caller has to take every sample that the flags must cover before it extracts the diagnostics.
+    """
 
     # --------------------------------------------------------------------------
     #  Constructor
@@ -17,21 +21,10 @@ class DiagnosticAnalyser(PropertyExtractor[SnuffledDiagnostics]):
     # --------------------------------------------------------------------------
     #  Main Implementation
     # --------------------------------------------------------------------------
-    def supported_properties(self) -> list[str]:
-        # return in order of increasing number of required function evals
-        return [
-            Diagnostic.NAN_VALUES_DETECTED,
-            Diagnostic.INF_VALUES_DETECTED,
-            Diagnostic.INTERVAL_NOT_BRACKETING_READY,
-            Diagnostic.NO_ZEROS_DETECTED,
-            Diagnostic.MAX_ZERO_WIDTH,
-            Diagnostic.ALL_ROOTS_TOO_CLOSE_TO_EDGE,
-        ]
-
     def _new_named_array(self) -> SnuffledDiagnostics:
         return SnuffledDiagnostics()
 
-    def _extract(self, prop: str) -> float:
+    def extract_property(self, prop: str) -> float:
         match prop:
             case Diagnostic.INTERVAL_NOT_BRACKETING_READY:
                 return self._extract_interval_not_bracketing_ready()

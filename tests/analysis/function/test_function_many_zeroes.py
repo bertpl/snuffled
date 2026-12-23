@@ -49,7 +49,7 @@ def test_function_analyser_many_zeroes(fun: Callable[[float], float], min_score:
     analyser = FunctionAnalyser(sampler)
 
     # --- act --------------------------
-    many_zeroes_score = analyser.extract(FunctionProperty.MANY_ZEROES)
+    many_zeroes_score = analyser.extract_property(FunctionProperty.MANY_ZEROES)
 
     # --- assert -----------------------
     assert min_score <= many_zeroes_score <= max_score

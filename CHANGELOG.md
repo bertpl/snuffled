@@ -8,14 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
+- Add `Snuffler.extract_diagnostics()`, which extracts only the diagnostics and is usually several times faster than `Snuffler.extract_all()`
 
 ### Changed
 
 ### Deprecated
 
 ### Removed
+- Remove `Snuffler.extract()` and `Snuffler.supported_properties()`; use `Snuffler.extract_all()` or `Snuffler.extract_diagnostics()`
+- Remove `Snuffler.statistics()` and `PropertyExtractionStats`
 
 ### Fixed
+- Fix a second call of `Snuffler.extract_all()` returning a different value for `FunctionProperty.DISCONTINUOUS`
 
 ### Security
 

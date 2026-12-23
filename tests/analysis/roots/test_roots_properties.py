@@ -209,7 +209,9 @@ def test_roots_analyser_properties(
 
     # --- assert -----------------------
     for root_prop, (min_value, max_value) in expectations.items():
-        assert min_value <= analyser.extract(root_prop) <= max_value, f"{root_prop} not in [{min_value},{max_value}]"
+        assert min_value <= analyser.extract_property(root_prop) <= max_value, (
+            f"{root_prop} not in [{min_value},{max_value}]"
+        )
 
 
 # ==================================================================================================
