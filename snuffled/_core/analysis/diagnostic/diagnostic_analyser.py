@@ -9,7 +9,7 @@ class DiagnosticAnalyser(PropertyExtractor[SnuffledDiagnostics]):
     """Extract the diagnostics of a sampled function; `Diagnostic` describes what each value means.
 
     The NaN and inf flags cover only the points at which `function_sampler` has already evaluated the function, so
-    every sample that they have to cover is taken before the extraction.
+    the caller has to take every sample that the flags must cover before it extracts the diagnostics.
     """
 
     # --------------------------------------------------------------------------

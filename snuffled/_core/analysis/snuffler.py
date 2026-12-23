@@ -60,29 +60,30 @@ class Snuffler:
     # --------------------------------------------------------------------------
     def extract_all(self) -> SnuffledProperties:
         """Extract every root property, function property and diagnostic."""
-        # The analyses read the sample grid and the roots. Root finding also narrows the interval around each jump
-        # through 0 down to 2 neighboring floats. The discontinuity score needs those 2 samples to recognize a small
-        # jump, because the grid alone is too coarse to show it.
+        # The analyses read the sample grid and the roots. Where the function jumps across 0, root finding also samples
+        # the 2 neighboring floats between which the jump lies. The discontinuity score needs those 2 samples to
+        # recognize a small jump, because the grid alone is too coarse to show it.
         self.function_sampler.sample_grid_and_find_roots()
 
-        # The root analysis and the function analysis can run in either order. The discontinuity score does start
-        # from every sample taken so far, but the samples that the root analysis adds around each root hardly change
-        # the score.
+        # The root analysis and the function analysis can run in either order. The function analysis computes the
+        # discontinuity score from every sample taken so far, but the samples that the root analysis adds around each
+        # root hardly change that score.
         root_props = self._roots_analyser.extract_all()
         function_props = self._function_analyser.extract_all()
 
         # The diagnostics come last: the NaN and inf flags cover every sample taken so far, so every analysis that
-        # takes samples has to run before them.
+        # takes samples has to run before the diagnostics.
         diagnostics = self._diagnostics_analyser.extract_all()
 
         return SnuffledProperties(function_props=function_props, root_props=root_props, diagnostics=diagnostics)
 
     def extract_diagnostics(self) -> SnuffledDiagnostics:
-        """Extract only the diagnostics, which is several times faster than `extract_all()`.
+        """Extract only the diagnostics, which is faster than `extract_all()` because it skips the other analyses.
 
         `NAN_VALUES_DETECTED` and `INF_VALUES_DETECTED` cover every point at which this `Snuffler` has evaluated the
         function. Without an earlier call of `extract_all()`, those are the points of the sample grid and of root
-        finding, so the 2 flags miss a NaN or +-inf that only the other analyses of `extract_all()` would hit.
+        finding, so the 2 flags miss a NaN or +-inf at a point that only the other analyses of `extract_all()`
+        would sample.
         """
         # the NaN and inf flags cover every sample taken so far, so the function is sampled first
         self.function_sampler.sample_grid_and_find_roots()

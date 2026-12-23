@@ -168,7 +168,7 @@ def _f_nan_at_root(x: float) -> float:
 
 
 def _new_snuffler(fun: Callable[[float], float], n_fun_samples: int, seed: int = 42) -> Snuffler:
-    """Return a `Snuffler` of `fun` on [-1, 1] with few samples of the roots."""
+    """Return a `Snuffler` of `fun` on [-1, 1] that analyzes only a few roots, with few samples around each root."""
     return Snuffler(
         fun=fun, x_min=-1.0, x_max=1.0, dx=1e-9, seed=seed, n_fun_samples=n_fun_samples, n_roots=10, n_root_samples=10
     )
@@ -176,7 +176,7 @@ def _new_snuffler(fun: Callable[[float], float], n_fun_samples: int, seed: int =
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_snuffler_extract_all_finds_roots_before_discontinuity_score(seed: int):
-    """The discontinuity score counts a small jump that only root finding narrows down, so root finding runs first."""
+    """Root finding runs first, because only its samples reveal a small jump that the discontinuity score counts."""
     # --- arrange ----------------------
     snuffler = _new_snuffler(_f_small_jump_at_root, n_fun_samples=100, seed=seed)
 
@@ -214,7 +214,7 @@ def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
         _f_small_jump_at_root,
         _f_nan_beside_jump,
         _f_nan_at_root,
-        lambda x: math.sin(200 * x),  # more roots than n_roots, so the analysis draws a subset of them
+        lambda x: math.sin(200 * x),  # there are more roots than n_roots, so the analysis draws a subset of them
     ],
 )
 def test_snuffler_extract_all_does_not_depend_on_earlier_calls(fun: Callable[[float], float]):
@@ -239,7 +239,7 @@ def test_snuffler_extract_all_does_not_depend_on_earlier_calls(fun: Callable[[fl
     [
         _f_small_jump_at_root,
         _f_nan_at_root,
-        lambda x: math.sin(200 * x),  # more roots than n_roots, so the analysis draws a subset of them
+        lambda x: math.sin(200 * x),  # there are more roots than n_roots, so the analysis draws a subset of them
         lambda x: 1.0 + x * x,
     ],
 )

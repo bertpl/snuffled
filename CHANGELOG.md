@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
-- Add `Snuffler.extract_diagnostics()`, which extracts only the diagnostics and is several times faster than `Snuffler.extract_all()`
+- Add `Snuffler.extract_diagnostics()`, which extracts only the diagnostics and is usually several times faster than `Snuffler.extract_all()`
 
 ### Changed
 

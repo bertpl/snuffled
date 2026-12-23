@@ -76,8 +76,7 @@ class FunctionSampler:
         self._fun_cache: dict[float, float] = {}
 
         # --- non-finite tracking ----------------
-        # True once the function has returned NaN / +-inf for any point sampled so far; set in _eval(), read by the
-        # NAN_VALUES_DETECTED / INF_VALUES_DETECTED diagnostics.
+        # each flag is True once the function has returned NaN / +-inf for any point sampled so far
         self.saw_nan = False
         self.saw_inf = False
 

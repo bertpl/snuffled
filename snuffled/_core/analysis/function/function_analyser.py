@@ -13,6 +13,12 @@ from .helpers_non_monotonic import non_monotonicity_score
 
 
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
+    """Extract the function properties of a sampled function.
+
+    The discontinuity score starts from the points at which `function_sampler` has already evaluated the function,
+    so the caller evaluates the sample grid before extracting `DISCONTINUOUS`: without any samples, the score is 0.0.
+    """
+
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
@@ -119,8 +125,8 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     def _discontinuity_score(self) -> float:
         """Return the discontinuity score, computed from every sample taken so far and extra samples near the jumps.
 
-        The sample grid has to be evaluated before the first read: without any samples, the score is 0.0 for
-        every function.
+        Evaluate the function on the sample grid before using this property: without any samples, the score is 0.0
+        for every function.
 
         The score is cached, because its computation adds samples to the function cache. A second computation would
         start from those added samples too, and give another value.
