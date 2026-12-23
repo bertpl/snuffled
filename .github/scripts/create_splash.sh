@@ -17,8 +17,8 @@ if [ ! -f ./images/splash/_splash_without_version.png ]; then
 
   # blending black border with top of splash image - to make top text more readable
   magick -size 4864x2304 xc:none \
-         -fill black -draw "rectangle 0,0 4864,200" \
-         -channel RGBA -blur 0x150 \
+         -fill black -draw "rectangle 0,0 4864,120" \
+         -channel RGBA -blur 0x60 \
          "./images/_mask.mpc"
   magick "./images/splash/splash.png" "./images/_mask.mpc" -compose over -composite "./images/_splash_blended.mpc"
 
@@ -43,16 +43,31 @@ if [ ! -f ./images/splash/_splash_without_version.png ]; then
          +append "./images/_header.mpc"
   magick "./images/_splash_blended.mpc" "./images/_header.mpc" -gravity North -geometry +0+5 -composite "./images/_temp.mpc"
 
-  # add bottom text
-  magick -pointsize 36 -font "./images/splash/google_fonts_montserrat_italic.ttf" "./images/_temp.mpc" -gravity SouthWest -fill "#ffffff" -annotate +10+5 "DiffusionBee 2.5.3 (FLUX.1-dev + Real-ESRGAN)" "./images/splash/_splash_without_version.png"
+  # add slogan and description at the bottom left
+  magick "./images/_temp.mpc" -gravity NorthWest -fill "#ffffff" \
+         -font "./images/splash/google_fonts_montserrat_bold.ttf" -pointsize 134 \
+         -annotate +256+1568 "Some roots are harder" \
+         -annotate +256+1734 "to dig up than others" \
+         -font "./images/splash/google_fonts_montserrat_regular.ttf" -pointsize 93 \
+         -annotate +256+1965 "Snuffled samples a function and scores" \
+         -annotate +256+2086 "what makes its roots hard to find." \
+         "./images/splash/_splash_without_version.png"
 
 fi
 
 # --- add version info ---
-magick -pointsize 128 -font "./images/splash/google_fonts_montserrat_bold.ttf" "./images/splash/_splash_without_version.png" -gravity West -fill "black" -annotate +888+333 "${DISPLAY_VERSION}" "./images/_temp.mpc"
-magick -pointsize 128 -font "./images/splash/google_fonts_montserrat_bold.ttf" "./images/_temp.mpc" -gravity West -fill "white" -annotate +885+330 "${DISPLAY_VERSION}" -quality 90 -define webp:lossless=false "./images/splash_with_version.webp"
+# the shadow behind the version is a blurred, partly transparent copy of the text, which matches the shadow of the logo
+magick "./images/splash/_splash_without_version.png" \
+       \( -size 4864x2304 xc:none -font "./images/splash/google_fonts_montserrat_bold.ttf" -pointsize 128 \
+          -gravity West -fill "black" -annotate +262-304 "${DISPLAY_VERSION}" \
+          -blur 0x16 -channel A -evaluate multiply 0.8 +channel \) \
+       -gravity NorthWest -composite \
+       -font "./images/splash/google_fonts_montserrat_bold.ttf" -pointsize 128 \
+       -gravity West -fill "white" -annotate +256-314 "${DISPLAY_VERSION}" \
+       -quality 90 -define webp:lossless=false "./images/splash_with_version.webp"
 
 # --- clean up ---
+# -f, because no temporary files exist when only the version is added
 echo "Cleaning up..."
-rm ./images/*.mpc
-rm ./images/*.cache
+rm -f ./images/*.mpc
+rm -f ./images/*.cache
