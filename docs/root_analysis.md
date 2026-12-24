@@ -1,6 +1,6 @@
 # How the root scores are computed
 
-snuffled gives a function 5 root scores, 1 per member of `RootProperty`. Each score lies between 0 and 1, and says how strongly 1 property of the function around its roots makes those roots harder to find:
+snuffled gives a function 1 root score per member of `RootProperty`. Each score lies between 0 and 1, and says how strongly 1 property of the function around its roots makes those roots harder to find:
 
 | Score | Property |
 |---|---|
@@ -8,31 +8,31 @@ snuffled gives a function 5 root scores, 1 per member of `RootProperty`. Each sc
 | `DERIVATIVE_ZERO` | f is flat around the root |
 | `DERIVATIVE_INFINITE` | f is steep around the root |
 | `DISCONTINUOUS` | f looks like a step or a pole at the root |
-| `ASYMMETRIC` | f has a different size on the 2 sides of the root |
+| `ASYMMETRIC` | `\|f\|` differs between the 2 sides of the root |
 
 ## 1. The idea
 
-A solver narrows down a root from the full interval `[x_min, x_max]` to a width of `dx`. A solver that halves its interval in every iteration looks at the function at every scale in between, and spends 1 iteration on each.
+A solver narrows down a root from the full interval `[x_min, x_max]` to a width of `dx`; all 3 values are arguments of `Snuffler`. A solver that halves its interval in every iteration looks at the function at every scale in between, and spends 1 iteration on each.
 
-A score therefore asks at **how many of those scales** the function shows the property. The distances to the root are split into **halvings**: halving `k` runs from `2**k * dx` to `2**(k+1) * dx`. A score is the average, over all halvings, of how strongly the function shows the property there.
+A score therefore measures at **how many of those scales** the function shows the property. The distances to the root are split into **halvings**: halving `k` runs from `2**k * dx` to `2**(k+1) * dx`. A score is the average, over all halvings, of how strongly the function shows the property there.
 
-Every halving counts equally, so **most of a score's weight lies close to the root**. On `[-1, 1]` with `dx = 1e-9`, about 30 halvings lie between `dx` and the interval edge. The last one covers half of that distance, but has only 1/30 of the weight.
+Every halving counts equally, so **most of a score's weight lies close to the root**. On `[-1, 1]` with `dx = 1e-9`, about 30 halvings lie between `dx` and the interval edge. The halving farthest from the root covers about half of the distance from the root to the interval edge, but has only about 1/30 of the weight.
 
 ## 2. Samples around a root
 
-Each root is sampled **once per halving on each side**, at a random place within the halving. Both sides use the same distances.
+Each root is sampled **once per halving on each side**, at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 
-A side is sampled up to the end of the root's neighborhood, which is the first of:
+A side ends at the first of:
 
 - the interval edge;
-- halfway to the next sign change that the sample grid of the function shows;
-- halfway to the first sample that has the wrong sign, because such a sample reveals another root.
+- halfway to the next sign change between the samples that snuffled takes across the whole interval;
+- halfway to the first sample around the root whose sign differs from the sign of f right next to the root on that side, because such a sample reveals another root.
 
-A side with only 1 sample is ignored, because 1 sample doesn't show how the function grows.
+A side with only 1 sample counts as a side without samples, because 1 sample doesn't show how the function grows.
 
 ## 3. The exponent
 
-Close to a root, many functions behave like a power of the distance: `|f|` grows as `distance**p`. In each halving, the **exponent** `p` is the slope of `log2(|f|)` against `log2(distance)`, taken between the samples of the 2 neighboring halvings.
+Close to a root, many functions behave like a power of the distance: `|f|` grows as `distance**p`. In each halving, the **exponent** `p` is the slope of `log2(|f|)` against `log2(distance)`, taken between the sample in the halving before it and the sample in the halving after it. The first and last sample of a side have only 1 neighbor, so the sample itself takes the place of the missing one.
 
 | Exponent | The function looks like |
 |---|---|
@@ -50,14 +50,22 @@ The **strength** says how strongly the function shows a property in 1 halving, f
 
 **`DERIVATIVE_ZERO`** has strength `1 - 1/p` for `p > 1`, and 0 otherwise.
 
-**`DERIVATIVE_INFINITE` and `DISCONTINUOUS`** share the exponents below 1. A very steep root and a step can hardly be told apart, so a weight `w` divides them: `w` is 1 for `p <= 0.005`, 0 for `p >= 0.03`, and changes linearly in between.
+**`DERIVATIVE_INFINITE` and `DISCONTINUOUS`** both apply to exponents below 1. A very steep root and a step can hardly be told apart, so a weight `w` sets how much an exponent counts as a step or pole:
+
+- `w` is 1 for `p <= 0.005`;
+- `w` is 0 for `p >= 0.03`;
+- `w` changes linearly in between.
+
+The strengths follow from `w` and `p`:
 
 - `DERIVATIVE_INFINITE` has strength `(1 - w) * (1 - p)`.
 - `DISCONTINUOUS` has strength `w * (1 - 1/(2 - p))`, which is 0.5 for a step and approaches 1 as a pole gets stronger.
 
-**`IRREGULAR`** compares each sample with the 2 samples next to it on the same side. Its strength is the distance of `log2(|f|)` from the straight line through those 2 neighbors, limited to 1. A power of the distance lies exactly on that line, so its strength is 0.
+**`IRREGULAR`** compares each sample with the 2 samples next to it on the same side. On a plot of `log2(|f|)` against `log2(distance)`, the strength is the vertical distance between the sample and the straight line through those 2 neighbors, limited to 1. A power of the distance is a straight line on that plot, so it has strength 0.
 
-**`ASYMMETRIC`** compares the 2 sides. With `d` the difference between their values of `log2(|f|)`, its strength is `d / (d + 8)`, so it is 0.5 where one side is `2**8` times the other.
+The strength is also 0 at the first and last sample of a side, which have only 1 neighbor, and where f is exactly 0 at any of the 3 samples.
+
+**`ASYMMETRIC`** compares the 2 sides. With `d` the difference between their values of `log2(|f|)`, its strength is `d / (d + 8)`, so it is 0.5 where one side is `2**8` times the other. It is 0 where a side has no sample.
 
 **An irregular halving counts less for the other properties**, because its exponent is unreliable. The strengths of `DERIVATIVE_ZERO`, `DERIVATIVE_INFINITE` and `DISCONTINUOUS` are multiplied by 1 minus the strength of `IRREGULAR`.
 
@@ -65,14 +73,14 @@ The **strength** says how strongly the function shows a property in 1 halving, f
 
 The score of 1 root averages the strengths:
 
-- **Over the sides:** in each halving, the average covers only the sides that lie inside the interval there. A root near an interval edge is therefore scored by its other side alone, except for the asymmetry, which needs both sides.
-- **Over the halvings:** the average covers all halvings up to the farther interval edge. A halving beyond the root's neighborhood counts as 0, because the function shows another root there.
+- **Over the sides:** in each halving, the average covers only the sides on which that halving starts inside the interval. Beyond the nearer interval edge, a root is therefore scored by its other side alone, except for the asymmetry, which needs both sides and is 0 there.
+- **Over the halvings:** the average covers all halvings up to the farther interval edge. On a side that ends before the interval edge, the halvings beyond its end count as 0, because the function shows another root there.
 
-The score of the function is the average over its roots. If it has more than `n_roots` roots, a random subset of them is analyzed. Without roots, every score is 0.
+The score of the function is the average over its roots. If the function has more roots than the `n_roots` argument of `Snuffler`, a random subset of that size is analyzed. Without roots, every score is 0, and `Diagnostic.NO_ZEROS_DETECTED` flags this case.
 
 ## 6. Examples
 
-These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`. Every function has its root at 0, where it is 0, and powers keep the sign of `x`.
+These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`. Every function has its root at `x = 0`, and its value there is set to 0, also for `1/x`. In the table, `x**p` stands for `sign(x) * abs(x)**p`.
 
 | Function | `IRREGULAR` | `DERIVATIVE_ZERO` | `DERIVATIVE_INFINITE` | `DISCONTINUOUS` | `ASYMMETRIC` |
 |---|---|---|---|---|---|
@@ -91,8 +99,8 @@ These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`. Every 
 | `x` for `x < 0`, `x**3` for `x >= 0` | 0.00 | 0.33 | 0.00 | 0.00 | 0.71 |
 | `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.50 | 0.07 | 0.14 | 0.01 | 0.00 |
 
-3 rows show what averaging over all scales means:
+These rows show what averaging over all scales means:
 
 - **`x**3 + 1e-12 * x`** is a line very close to the root, and a cubic farther out. It scores as flat only for the halvings in which the cubic dominates.
 - **`x + 1e-3 * sign(x)`** looks like a step close to the root, where the jump dominates, and like a line farther out. A smaller jump dominates in fewer halvings, and scores lower.
-- **`tanh(1e6 * x)`** is continuous, but looks like a step at every distance beyond `1e-6`. A solver that starts from the whole interval can't tell the difference there, so it scores on `DISCONTINUOUS`.
+- **`tanh(1e6 * x)`** is continuous, but looks like a step at every distance beyond `1e-6`. At those distances, a solver can't tell the function from a step, so the function scores on `DISCONTINUOUS`.
