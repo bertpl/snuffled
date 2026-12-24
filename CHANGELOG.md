@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Fixed
-- Fix `FunctionProperty.FLAT_INTERVALS` being NaN for a function that is 0 almost everywhere
+- Fix `FunctionProperty.FLAT_INTERVALS` being NaN for some functions that are 0 almost everywhere
 
 ### Security
 

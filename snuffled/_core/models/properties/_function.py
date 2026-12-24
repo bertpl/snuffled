@@ -23,8 +23,8 @@ class FunctionProperty(StrEnum):
       step. A very steep part of a continuous function can count as a jump.
     - FLAT_INTERVALS: the share of the pairs of neighboring samples whose 2 values of f can't be told apart, because
       they differ by no more than rounding errors.
-        - The distances between neighboring samples are spread evenly on a logarithmic scale from `dx` upward, so small
-          and large distances count equally.
+        - The distances between neighboring samples are spread evenly on a logarithmic scale from `dx` upward, so
+          distances of 1 to 10 times `dx` count as much as distances of 10 to 100 times `dx`.
         - The score is 1 for a constant function, and almost 1 for a pure step.
     """
 

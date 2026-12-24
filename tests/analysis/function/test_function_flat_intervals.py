@@ -20,12 +20,12 @@ def f_linear(x: float) -> float:
 
 
 def f_rounded_1(x: float) -> float:
-    """f should be non-0% flat"""
+    """f should be partly flat, because only samples less than about 1e-6 apart can have the same value"""
     return round(x * 1e6) / 1e-6
 
 
 def f_rounded_2(x: float) -> float:
-    """f should be >90% flat"""
+    """f should be mostly flat, because it is constant between its few jumps"""
     return round(x * 10) / 10
 
 
@@ -35,17 +35,17 @@ def f_constant(x: float) -> float:
 
 
 def f_relu(x: float) -> float:
-    """f should be ~50% flat"""
+    """f should be flat for x < 0 only, because it is constant there and linear for x > 0"""
     return max(0.0, x) - 0.5
 
 
 def f_exp_1(x: float) -> float:
-    """f should be 0% flat, because every 2 values can be told apart, however small they are"""
+    """f should be 0% flat, because its values at neighboring samples can be told apart, even where f is nearly 0"""
     return 10 ** (15 * x)
 
 
 def f_exp_2(x: float) -> float:
-    """f should be ~25% flat, because 10 ** (20 * x) falls below the rounding errors of -1.0 for low x"""
+    """f should be partly flat, because f equals -1.0 up to rounding errors for low x"""
     return (10 ** (20 * x)) - 1.0
 
 
@@ -59,13 +59,13 @@ def f_step(x: float) -> float:
     return math.copysign(0.5, x)
 
 
-def f_step_with_rounding_noise(x: float) -> float:
+def f_step_with_rounding_errors(x: float) -> float:
     """f should be nearly fully flat, because its plateaus vary only by rounding errors"""
     return math.copysign(0.5, x) * (math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2)
 
 
 def f_mostly_zero(x: float) -> float:
-    """f should be >99% flat, because it is 0 outside a very narrow range, in which it varies slowly"""
+    """f should be mostly flat, because it is 0 outside a very narrow range"""
     if x > 0.995:
         return 1e6 + x
     else:
@@ -78,7 +78,7 @@ def f_subnormal_linear(x: float) -> float:
 
 
 def f_subnormal_rounded(x: float) -> float:
-    """f should be fully flat, because its values differ by at most 8 times the smallest positive float"""
+    """f should be fully flat, because its values differ by less than the tolerance for rounding errors"""
     return 5e-324 * round(4 * x)
 
 
@@ -97,7 +97,7 @@ def f_subnormal_rounded(x: float) -> float:
         (f_relu, 0.45, 0.55),
         (f_rounded_2, 0.90, 1.00),
         (f_step, 0.99, 1.00),
-        (f_step_with_rounding_noise, 0.99, 1.00),
+        (f_step_with_rounding_errors, 0.99, 1.00),
         (f_mostly_zero, 0.99, 1.00),
         (f_constant, 1.00, 1.00),
         (f_subnormal_rounded, 1.00, 1.00),
@@ -168,8 +168,7 @@ def test_function_analyser_flat_intervals_trend_2():
 
     # --- arrange ----------------------
     def get_f_exp(_c: float) -> Callable[[float], float]:
-        # construct function that is flat on more and more of x<0, where 10**(_c*_x) falls below the rounding errors
-        # of -1.0
+        # construct function that equals -1.0 up to rounding errors on a part of x<0 that gets wider as _c increases
         def _f_exp(_x: float) -> float:
             # we expect 10**_c > 1.0
             return (10 ** (_c * _x)) - 1.0
