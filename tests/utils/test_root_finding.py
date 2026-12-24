@@ -164,18 +164,19 @@ def test_determine_root_width(true_root: float, true_root_width: float):
     assert 0.8 * true_root_width <= root.width <= 1.2 * true_root_width
 
 
-@pytest.mark.parametrize("start_offset", [-0.49, -0.2, 0.0, 0.3, 0.49])
-def test_determine_root_width_centers_root(start_offset: float):
+@pytest.mark.parametrize("rel_start_offset", [-0.49, -0.2, 0.0, 0.3, 0.49])
+def test_determine_root_width_centers_root(rel_start_offset: float):
     """The root lies near the middle of a wide stretch of zeros, wherever in that stretch the search starts."""
     # --- arrange ----------------------
     true_root, zero_width = 0.3, 0.1
     fun = partial(f_lin_with_wide_zero, root=true_root, zero_width=zero_width)
 
     # --- act --------------------------
-    root = determine_root_width(fun, true_root + start_offset * zero_width, -1.0, 1.0, dx_min=EPS * EPS)
+    root = determine_root_width(fun, true_root + rel_start_offset * zero_width, -1.0, 1.0, dx_min=EPS * EPS)
 
     # --- assert -----------------------
-    # the edges of the stretch are found to within about 10% of their distance from the start
+    # each edge of the stretch is found with an error of at most about 10% of its distance to the search's starting
+    # point
     assert root.x == pytest.approx(true_root, abs=0.06 * zero_width)
     assert root.fx == 0.0
 
@@ -185,7 +186,7 @@ def test_determine_root_width_nonzero_middle():
 
     # --- arrange ----------------------
     def fun(x: float) -> float:
-        # 0 at only 2 points, so that it is nonzero between them
+        # 0 at 0.25 and 0.5, but not at 0.375, the middle of the interval that the search finds
         if x in (0.25, 0.5):
             return 0.0
         else:

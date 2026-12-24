@@ -238,7 +238,7 @@ def test_roots_analyser_no_roots():
 
 @pytest.mark.parametrize("seed", range(8))
 def test_roots_analyser_symmetric_stretch_of_zeros(seed: int):
-    """A function that is 0 on a stretch around its root, and symmetric around it, is not asymmetric for any seed."""
+    """The ASYMMETRIC score is near 0 for every seed if a symmetric function is 0 on a stretch around its root."""
 
     # --- arrange ----------------------
     dx = 1e-6
