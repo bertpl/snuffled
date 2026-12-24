@@ -116,9 +116,8 @@ class FunctionSampler:
         """Evaluate fun(x), sanitizing non-finite results so no NaN / +-inf reaches the analysis kernels.
 
         NaN -> FX_CLIP (and saw_nan set: per the NAN_VALUES_DETECTED contract, all other metrics are
-        then unspecified). We use FX_CLIP rather than 0.0 only to avoid introducing a fake zero-region
-        that would re-trigger the high-dynamic-range divide-by-zero; the exact value is otherwise
-        immaterial. +-inf -> sign * FX_CLIP (and saw_inf set); finite magnitudes above FX_CLIP are
+        then unspecified). The exact value is immaterial, but it is not 0.0, because a region of NaN would then
+        look like a region of zeros. +-inf -> sign * FX_CLIP (and saw_inf set); finite magnitudes above FX_CLIP are
         clipped too (arithmetic safety), without setting a flag.
         """
         raw = float(self._fun(x))
