@@ -244,6 +244,7 @@ def test_roots_analyser_symmetric_stretch_of_zeros(seed: int):
     dx = 1e-6
 
     def fun(_x: float) -> float:
+        """Increase linearly with slope 1, except for a stretch of zeros centered at 0.3."""
         if abs(_x - 0.3) <= 3 * dx:
             return 0.0
         else:

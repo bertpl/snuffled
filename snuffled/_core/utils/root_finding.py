@@ -120,8 +120,8 @@ def determine_root_width(fun: Callable[[float], float], root: float, x_min: floa
     Also, this approach helps us to determine in which 'direction' the function is evolving (upward or downward)
     through the root, which is useful info for downstream analyses.
 
-    The x of the returned Root is the middle of the interval found, so that x barely changes when 'root' is another
-    zero in the same interval.  If fun is not 0.0 at that middle, x is 'root' itself.
+    The x of the returned Root is the middle of the interval found, so that x barely depends on which zero in that
+    interval is passed as 'root'.  If fun is not 0.0 at that middle, x is 'root' itself.
 
     This function never calls 'fun' with arguments outside [x_min, x_max], which also inevitably limits the width
     detection of roots very close to these interval edges.
@@ -170,6 +170,7 @@ def determine_root_width(fun: Callable[[float], float], root: float, x_min: floa
 
     # --- center ---------------------------------
     root_mid = 0.5 * (root_min + root_max)
+    # the search evaluates fun only at increasing distances from root, so fun can be nonzero in between
     if fun(root_mid) == 0.0:
         x = root_mid
     else:
