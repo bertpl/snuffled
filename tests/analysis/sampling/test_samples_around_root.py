@@ -99,10 +99,10 @@ def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
 
     # --- assert -----------------------
     distances = _DX * np.exp2(samples.log2_distances_in_dx)
-    wrong_sign_sample_distance = np.min(distances[distances > width])
-    assert np.array_equal(samples.is_sampled[1], distances <= 0.5 * wrong_sign_sample_distance)
+    first_wrong_sign_sample_distance = np.min(distances[distances > width])
+    assert np.array_equal(samples.is_sampled[1], distances <= 0.5 * first_wrong_sign_sample_distance)
     assert np.sum(samples.is_sampled[0]) >= 29
-    assert samples.wrong_sign_sample_distances.tolist() == [math.inf, wrong_sign_sample_distance]
+    assert samples.first_wrong_sign_sample_distances.tolist() == [math.inf, first_wrong_sign_sample_distance]
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -120,7 +120,7 @@ def test_samples_around_root_keeps_wrong_sign_sample_distance_of_dropped_side(se
     # --- assert -----------------------
     first_distance = _DX * np.exp2(samples.log2_distances_in_dx[0])
     assert not np.any(samples.is_sampled[1])
-    assert samples.wrong_sign_sample_distances.tolist() == [math.inf, first_distance]
+    assert samples.first_wrong_sign_sample_distances.tolist() == [math.inf, first_distance]
 
 
 @pytest.mark.parametrize("seed", range(5))

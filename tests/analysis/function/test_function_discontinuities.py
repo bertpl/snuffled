@@ -82,7 +82,7 @@ def test_function_analyser_discontinuity(fun: Callable[[float], float], min_scor
 def test_function_analyser_discontinuity_does_not_depend_on_root_analysis(seed: int):
     """The discontinuity score of noise is the same whether the root analysis runs before or after it."""
     # --- arrange ----------------------
-    # noise varies at every scale, so its score would change with the samples of the root analysis
+    # noise varies at every scale, so its score would change if it also used the samples of the root analysis
     function_sampler_1, function_sampler_2 = [
         FunctionSampler(
             noise_from_float, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(seed), n_fun_samples=100, n_roots=10

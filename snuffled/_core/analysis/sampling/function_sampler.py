@@ -243,10 +243,7 @@ class FunctionSampler:
     # --------------------------------------------------------------------------
     @cached_property
     def candidate_root_intervals(self) -> list[tuple[float, float]]:
-        """Return the intervals between 2 consecutive nonzero samples that differ in sign, as (x_left, x_right)-tuples.
-
-        The intervals serve as candidates (but potentially too many) for root finding.
-        """
+        """Return an (x_left, x_right)-tuple for each 2 consecutive nonzero samples that differ in sign."""
         # multi-scale samples as (x, fx)-tuples
         samples = list(zip(self.x_values, self.fx_values))
 
@@ -269,7 +266,8 @@ class FunctionSampler:
     def grid_and_root_search_samples(self) -> list[tuple[float, float]]:
         """Each (x, f(x))-tuple is a sample of the sample grid or of the root search.
 
-        The samples of other analyses are never included, whichever analyses have already run.
+        The samples of other analyses are never included, whichever analyses have already run. The first use evaluates
+        the grid and searches for the roots, unless `roots` has already done so.
         """
         _, samples = self._root_search_result
         return samples
@@ -290,8 +288,9 @@ class FunctionSampler:
     def _root_search_result(self) -> tuple[list[Root], list[tuple[float, float]]]:
         """Search for the roots, and return them with all (x, f(x)) samples taken by the end of the search.
 
-        Every analysis that takes samples of its own needs the roots first. At the end of the search, the function cache
-        therefore holds only the samples of the grid and of the search itself.
+        Every analysis that takes samples of its own needs the roots first, so it takes those samples only after the
+        search. At the end of the search, the function cache therefore holds only the samples of the grid and of the
+        search itself.
         """
         root_intervals = self.candidate_root_intervals
         roots = [

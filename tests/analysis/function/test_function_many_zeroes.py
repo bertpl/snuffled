@@ -35,12 +35,12 @@ def f_noisy_linear(x: float) -> float:
 
 
 def f_zero_on_stretch(x: float) -> float:
-    """Return a function with 1 root, which is exactly 0 from there on."""
+    """Return a function that is exactly 0 from its only root on."""
     return min(x - 0.123456789, 0.0)
 
 
 def f_underflowing(x: float) -> float:
-    """Return a function with 1 sign change, which underflows to exactly 0 around it."""
+    """Return a function that underflows to exactly 0 around its only sign change."""
     if abs(x) < 0.01:
         return 0.0
     else:
@@ -90,7 +90,7 @@ def test_function_analyser_many_zeroes_clustered_roots(n_function_roots: int, wi
     score_of_evenly_spread_roots = _extract_many_zeroes(partial(f_sine, n_function_roots=n_function_roots))
 
     # --- assert -----------------------
-    # max_score is the score if roots as close together as those in the cluster filled the whole interval
+    # max_score is the score of a function whose roots fill the whole interval, as close together as in the cluster
     max_score = math.log(n_function_roots * 2.0 / width) / math.log(2.0 / _DX)
     assert score_of_evenly_spread_roots + 0.05 < score_of_cluster < max_score
 

@@ -54,7 +54,8 @@ class Snuffler:
         rng_seed = RngSeed(operator.index(seed))
         function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots, rel_tol_scale)
         self.function_sampler = function_sampler
-        # both analysers share 1 sampler, so that the function is sampled around the roots only once
+        # the function analysis and the root analysis share 1 sampler, so that the function is sampled around the roots
+        # only once
         root_surroundings_sampler = RootSurroundingsSampler(function_sampler, rng_seed)
         self._function_analyser = FunctionAnalyser(root_surroundings_sampler)
         self._roots_analyser = RootsAnalyser(root_surroundings_sampler)

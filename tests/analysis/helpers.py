@@ -4,11 +4,11 @@ from snuffled._core.analysis.sampling import FunctionSampler, RootSurroundingsSa
 from snuffled._core.utils.rng_seed import RngSeed
 
 
-def new_function_analyser(function_sampler: FunctionSampler, seed: int = 42) -> FunctionAnalyser:
+def new_function_analyser(function_sampler: FunctionSampler, *, seed: int = 42) -> FunctionAnalyser:
     """Return a `FunctionAnalyser` that samples around the roots at places that follow from `seed`."""
     return FunctionAnalyser(RootSurroundingsSampler(function_sampler, RngSeed(seed)))
 
 
-def new_roots_analyser(function_sampler: FunctionSampler, seed: int = 42) -> RootsAnalyser:
+def new_roots_analyser(function_sampler: FunctionSampler, *, seed: int = 42) -> RootsAnalyser:
     """Return a `RootsAnalyser` that samples around the roots at places that follow from `seed`."""
     return RootsAnalyser(RootSurroundingsSampler(function_sampler, RngSeed(seed)))

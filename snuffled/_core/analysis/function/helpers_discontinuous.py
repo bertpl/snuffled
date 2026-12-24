@@ -68,7 +68,7 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
         accurately in isolation.
 
         Overall flow
-          1) start with x_i, fx_i values     (the samples of the grid and of the root search)
+          1) start with x_i, fx_i values     (the samples of the sample grid and of the root search)
           2) iterate until stopping criterion is reached (max iters, max f evals, ...) ...
               a) select k intervals with largest dfx_i and dx_i > dx_min as candidates to be further investigated
               b) for the midpoints of the selected intervals, compute additional samples f(x_j) and add those to
@@ -96,9 +96,11 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
     n_samples_remaining = n_samples
 
     # --- iterative sampling ---------------------
-    # The samples of the root search are needed to recognize a small jump across 0, because the grid alone is too coarse
-    # to show it. The samples of `RootSurroundingsSampler` are left out: they would change the score of a function that
-    # varies at every scale, such as noise, by an amount that depends on which roots are analyzed.
+    # The root search narrows a jump across 0 down to 2 neighboring floats. Those 2 samples are needed to recognize a
+    # small jump, because the sample grid alone is too coarse to show it.
+    #
+    # The samples of `RootSurroundingsSampler` are left out: they would change the score of a function that varies at
+    # every scale, such as noise, by an amount that depends on which roots are analyzed.
     #
     # The samples stay sorted by x across iterations: each iteration merges its new samples into them, so the
     # initial samples are sorted only once.
