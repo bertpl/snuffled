@@ -28,6 +28,8 @@ snuffled looks for a root wherever f changes sign between 2 neighboring samples 
 
 Each root is sampled **once per halving on each side**, at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 
+This sampling is repeated in several **passes**, each at other random places, and the scores of all passes are averaged. More passes lower how much a score varies with `seed`, but don't change what it measures. The number of passes follows from the `n_fun_samples` argument of `Snuffler`: 1 pass per 500 function samples, divided over the roots, and at least 1 per root. At the default of 10,000 samples, a single root gets 20 passes, and a function with 20 or more roots gets 1 pass per root.
+
 A side ends at the first of:
 
 - the interval edge;
@@ -101,13 +103,13 @@ These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`, at the
 | `x`, but 0 for `abs(x) < 1e-3` | 0.00 | 0.70 | 0.00 | 0.00 | 0.00 |
 | `x**(1/3)` | 0.00 | 0.00 | 0.67 | 0.00 | 0.00 |
 | `sign(x)` | 0.00 | 0.00 | 0.00 | 0.50 | 0.00 |
-| `x + 1e-6 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.07 | 0.00 |
+| `x + 1e-6 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.06 | 0.00 |
 | `x + 1e-3 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.23 | 0.00 |
-| `tanh(1e6 * x)` | 0.02 | 0.00 | 0.07 | 0.30 | 0.00 |
+| `tanh(1e6 * x)` | 0.02 | 0.00 | 0.06 | 0.30 | 0.00 |
 | `1/x` | 0.00 | 0.00 | 0.00 | 0.67 | 0.00 |
 | `x` for `x < 0`, `10 * x` for `x >= 0` | 0.00 | 0.00 | 0.00 | 0.00 | 0.29 |
 | `x` for `x < 0`, `x**3` for `x >= 0` | 0.00 | 0.33 | 0.00 | 0.00 | 0.71 |
-| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.49 | 0.08 | 0.13 | 0.01 | 0.00 |
+| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.49 | 0.08 | 0.14 | 0.01 | 0.00 |
 
 Averaging over all scales lowers a score when only some halvings show the property:
 

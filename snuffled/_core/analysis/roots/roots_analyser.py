@@ -1,3 +1,4 @@
+import math
 from functools import cached_property
 
 import numpy as np
@@ -10,9 +11,18 @@ from snuffled._core.utils.rng_seed import RngSeed
 from .samples_around_root import SamplesAroundRoot
 from .single_root_analyser import SingleRootAnalyser
 
+# For every _N_FUN_SAMPLES_PER_PASS samples of the function's grid, the analysis makes 1 sampling pass around 1 root, so
+# that the sampling around a few roots takes a roughly constant share of all function evaluations.
+_N_FUN_SAMPLES_PER_PASS = 500
+
 
 class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
-    """`RootsAnalyser` averages each root property over the roots of the function sampler."""
+    """`RootsAnalyser` averages each root property over the roots of the function sampler.
+
+    The function is sampled around each root in 1 or more passes, which differ only in the random places of the samples.
+    A function with few roots gets more passes per root, because the scores of many roots already average out the effect
+    of those places.
+    """
 
     # --------------------------------------------------------------------------
     #  Constructor
@@ -33,19 +43,27 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
         if prop not in RootProperty:
             raise ValueError(f"Property {prop} not supported")
 
-        if len(self._props_per_root) == 0:
+        if len(self._props_per_pass) == 0:
             # Without roots every root property is 0.0; Diagnostic.NO_ZEROS_DETECTED flags this case.
             return 0.0
         else:
-            return float(np.mean([root_props[prop] for root_props in self._props_per_root]))
+            return float(np.mean([root_props[prop] for root_props in self._props_per_pass]))
 
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
     @cached_property
-    def _props_per_root(self) -> list[SnuffledRootProperties]:
-        """Return the properties of each root."""
+    def _props_per_pass(self) -> list[SnuffledRootProperties]:
+        """Return the properties of each root in each sampling pass; every root has the same number of passes."""
+        roots = self.function_sampler.roots
+        if len(roots) == 0:
+            return []
+
+        n_passes = math.ceil(self.function_sampler.n_fun_samples / (_N_FUN_SAMPLES_PER_PASS * len(roots)))
         return [
-            SingleRootAnalyser(SamplesAroundRoot.from_root(root, self.function_sampler, self._rng_seed)).extract_all()
-            for root in self.function_sampler.roots
+            SingleRootAnalyser(
+                SamplesAroundRoot.from_root(root, self.function_sampler, self._rng_seed, i_pass=i_pass)
+            ).extract_all()
+            for root in roots
+            for i_pass in range(n_passes)
         ]

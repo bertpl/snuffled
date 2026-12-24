@@ -40,6 +40,9 @@ class Snuffler:
         `seed` seeds every random draw in the analysis: the same seed gives the same results, and the
         analysis leaves the global states of `random` and NumPy unchanged.
 
+        `n_fun_samples` also sets how often the function is sampled around its roots, so a higher value lowers how much
+        the root scores of a function with few roots vary with `seed`.
+
         Raises:
             TypeError: If `seed` is not an integer, such as a Python `int` or a NumPy integer.
             ValueError: If `seed` does not fit in an int64, if `n_fun_samples` or `n_roots` is below
