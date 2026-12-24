@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** Change every `RootProperty` score to describe the function around a root at all scales, not only at the scale of `dx`
 - **Breaking:** Rename `RootProperty.ILL_BEHAVED` to `RootProperty.IRREGULAR`, and its value `root_ill_behaved` to `root_irregular`
 - Change `FunctionProperty.DISCONTINUOUS` for functions such as noise
-- Make `Snuffler.extract_all()` 4 times faster for functions with many roots
+- Make `Snuffler.extract_all()` 2 to 4 times faster for functions with many roots
 
 ### Deprecated
 

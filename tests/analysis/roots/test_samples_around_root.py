@@ -12,14 +12,14 @@ from snuffled._core.utils.root_finding import find_odd_root
 _DX = 2.0**-30
 
 
-def _new_sampler(fun: Callable[[float], float], x_min: float = -1.0, x_max: float = 1.0) -> FunctionSampler:
+def _new_function_sampler(fun: Callable[[float], float], x_min: float = -1.0, x_max: float = 1.0) -> FunctionSampler:
     """Return a function sampler of `fun` on [x_min, x_max]."""
     return FunctionSampler(
         fun=fun, x_min=x_min, x_max=x_max, dx=_DX, rng_seed=RngSeed(1), n_fun_samples=100, n_roots=100
     )
 
 
-def _sample_only_root(sampler: FunctionSampler, seed: int = 0) -> SamplesAroundRoot:
+def _sample_around_single_root(sampler: FunctionSampler, seed: int = 0) -> SamplesAroundRoot:
     """Return the samples around the only root that the sample grid of `sampler` shows."""
     (root,) = sampler.roots
     return SamplesAroundRoot.from_root(root, sampler, RngSeed(seed))
@@ -31,10 +31,10 @@ def _sample_only_root(sampler: FunctionSampler, seed: int = 0) -> SamplesAroundR
 def test_samples_around_root_in_middle():
     """A root in the middle has 1 sample in each halving on both sides, up to the interval edge."""
     # --- act --------------------------
-    samples = _sample_only_root(_new_sampler(lambda x: 8 * x))
+    samples = _sample_around_single_root(_new_function_sampler(lambda x: 8 * x))
 
     # --- assert -----------------------
-    assert samples.n_halvings == pytest.approx(30, abs=1e-6)
+    assert samples.log2_farther_edge_distance == pytest.approx(30, abs=1e-6)
     assert np.array_equal(np.floor(samples.log2_distances), np.arange(len(samples.log2_distances)))
     assert np.all(samples.is_sampled[:, :30])
     assert np.all(samples.is_in_interval[:, :30])
@@ -45,10 +45,10 @@ def test_samples_around_root_in_middle():
 def test_samples_around_root_near_edge():
     """The side toward a near edge exists only up to that edge, and the halvings run up to the farther edge."""
     # --- act --------------------------
-    samples = _sample_only_root(_new_sampler(lambda x: x, x_min=-(2.0**-20)))
+    samples = _sample_around_single_root(_new_function_sampler(lambda x: x, x_min=-(2.0**-20)))
 
     # --- assert -----------------------
-    assert samples.n_halvings == pytest.approx(30, abs=1e-6)
+    assert samples.log2_farther_edge_distance == pytest.approx(30, abs=1e-6)
     assert np.sum(samples.is_in_interval, axis=1).tolist() == [10, 30]
     assert np.all(np.sum(samples.is_sampled, axis=1) <= [10, 30])
     assert np.all(np.sum(samples.is_sampled, axis=1) >= [9, 29])
@@ -57,7 +57,7 @@ def test_samples_around_root_near_edge():
 def test_samples_around_root_zeros():
     """LOG2_OF_ZERO marks the samples at which f is exactly 0, and such samples don't end a side."""
     # --- act --------------------------
-    samples = _sample_only_root(_new_sampler(lambda x: 0.0 if abs(x) < 2.0**-10 else x))
+    samples = _sample_around_single_root(_new_function_sampler(lambda x: 0.0 if abs(x) < 2.0**-10 else x))
 
     # --- assert -----------------------
     is_zero = samples.log2_abs_fx == SamplesAroundRoot.LOG2_OF_ZERO
@@ -72,7 +72,7 @@ def test_samples_around_root_zeros():
 def test_samples_around_root_ends_halfway_to_root_of_grid():
     """A side ends halfway to the next root that the sample grid shows, and the halvings beyond stay unsampled."""
     # --- arrange ----------------------
-    sampler = _new_sampler(lambda x: x * (x - 0.5))
+    sampler = _new_function_sampler(lambda x: x * (x - 0.5))
     root = min(sampler.roots, key=lambda r: abs(r.x))
 
     # --- act --------------------------
@@ -86,11 +86,12 @@ def test_samples_around_root_ends_halfway_to_root_of_grid():
 
 @pytest.mark.parametrize("seed", range(5))
 def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
-    """A side ends halfway to the first sample with the wrong sign, where the grid misses the root that it reveals."""
+    """A side ends halfway to the first sample whose sign shows a root that the sample grid misses."""
     # --- arrange ----------------------
     width = 2.0**-12  # f is negative from `width` to 8 * `width`, which the coarse grid doesn't show
-    sampler = _new_sampler(lambda x: -1.0 if width < x < 8 * width else x)
+    sampler = _new_function_sampler(lambda x: -1.0 if width < x < 8 * width else x)
     root = find_odd_root(sampler.f, x_min=-0.5 * width, x_max=0.4 * width, dx_min=1e-30)
+    sampler.roots = [root]  # without this, bisection can find another of the 3 roots
 
     # --- act --------------------------
     samples = SamplesAroundRoot.from_root(root, sampler, RngSeed(seed))
@@ -104,12 +105,12 @@ def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
 
 @pytest.mark.parametrize("seed", range(5))
 def test_samples_around_root_ignores_single_sample(seed: int):
-    """A side with a single sample has none, because 1 sample shows no exponent."""
+    """A side with a single sample counts as a side without samples, because 1 sample shows no slope."""
     # --- arrange ----------------------
-    sampler = _new_sampler(lambda x: x, x_min=-2 * _DX)  # only the first halving fits on the left side
+    sampler = _new_function_sampler(lambda x: x, x_min=-2 * _DX)  # only the first halving fits on the left side
 
     # --- act --------------------------
-    samples = _sample_only_root(sampler, seed)
+    samples = _sample_around_single_root(sampler, seed)
 
     # --- assert -----------------------
     assert not np.any(samples.is_sampled[0])
@@ -119,8 +120,8 @@ def test_samples_around_root_ignores_single_sample(seed: int):
 def test_samples_around_root_finite_for_extreme_values():
     """The logarithms are finite for the smallest subnormal and the largest values of f."""
     # --- act --------------------------
-    samples_small = _sample_only_root(_new_sampler(lambda x: math.copysign(5e-324, x)))
-    samples_large = _sample_only_root(_new_sampler(lambda x: math.copysign(math.inf, x)))
+    samples_small = _sample_around_single_root(_new_function_sampler(lambda x: math.copysign(5e-324, x)))
+    samples_large = _sample_around_single_root(_new_function_sampler(lambda x: math.copysign(math.inf, x)))
 
     # --- assert -----------------------
     assert np.all(np.isfinite(samples_small.log2_abs_fx))

@@ -65,8 +65,10 @@ class Snuffler:
         self.function_sampler.sample_grid_and_find_roots()
 
         # The function analysis runs before the root analysis, because it computes the discontinuity score from every
-        # sample taken so far. The samples that the root analysis adds would change that score for functions that move
-        # at every scale, such as noise, by an amount that depends on which roots are analyzed.
+        # sample taken so far.
+        #
+        # The samples that the root analysis adds would change that score for functions that vary at every scale, such
+        # as noise, by an amount that depends on which roots are analyzed.
         function_props = self._function_analyser.extract_all()
         root_props = self._roots_analyser.extract_all()
 

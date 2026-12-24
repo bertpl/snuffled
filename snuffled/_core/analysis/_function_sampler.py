@@ -272,19 +272,6 @@ class FunctionSampler:
         return root_intervals, non_root_intervals
 
     @cached_property
-    def _analyzed_interval_indices(self) -> list[int]:
-        """Return the indices of the root intervals in which `roots` searches, in increasing order.
-
-        These are all root intervals of `candidate_root_intervals`, or a random subset of 'n_roots' of them if there
-        are more.
-        """
-        root_intervals, _ = self.candidate_root_intervals
-        if len(root_intervals) > self.n_roots:
-            return sorted(sample_without_replacement(self._rng_state, 0, len(root_intervals), self.n_roots).tolist())
-        else:
-            return list(range(len(root_intervals)))
-
-    @cached_property
     def roots(self) -> list[Root]:
         """Return the root found in each of at most 'n_roots' root intervals; each root has deriv_sign != 0."""
         root_intervals, _ = self.candidate_root_intervals
@@ -298,20 +285,12 @@ class FunctionSampler:
             for x_min, x_max in [root_intervals[i] for i in self._analyzed_interval_indices]
         ]
 
-    @cached_property
-    def _sign_change_positions(self) -> np.ndarray:
-        """Return 1 position per root interval: its root if `roots` holds it, and the middle of the interval if not."""
-        root_intervals, _ = self.candidate_root_intervals
-        positions = np.array([0.5 * (x_left + x_right) for x_left, x_right in root_intervals])
-        for i, root in zip(self._analyzed_interval_indices, self.roots):
-            positions[i] = root.x
-        return positions
-
     def compute_root_neighborhood(self, root: Root) -> tuple[float, float]:
-        """Return the range (x_left, x_right) around `root` in which the function's behavior belongs to that root.
+        """Return the range (x_left, x_right) of the x values closer to `root` than to any other sign change.
 
         On each side, the range ends halfway to the next sign change of the sample grid, or at the interval edge if
-        there is none.
+        there is none. `root` must be one of `roots`: the sign change of any other root would count as a neighboring
+        one.
         """
         positions = self._sign_change_positions
         positions_left = positions[positions < root.x]
@@ -328,3 +307,28 @@ class FunctionSampler:
             x_right = self.x_max
 
         return x_left, x_right
+
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
+    @cached_property
+    def _analyzed_interval_indices(self) -> list[int]:
+        """Return the indices of the root intervals in which `roots` searches, in increasing order.
+
+        These are all root intervals of `candidate_root_intervals`, or a random subset of 'n_roots' of them if there
+        are more.
+        """
+        root_intervals, _ = self.candidate_root_intervals
+        if len(root_intervals) > self.n_roots:
+            return sorted(sample_without_replacement(self._rng_state, 0, len(root_intervals), self.n_roots).tolist())
+        else:
+            return list(range(len(root_intervals)))
+
+    @cached_property
+    def _sign_change_positions(self) -> np.ndarray:
+        """Return 1 position per root interval: its root if `roots` holds it, and the middle of the interval if not."""
+        root_intervals, _ = self.candidate_root_intervals
+        positions = np.array([0.5 * (x_left + x_right) for x_left, x_right in root_intervals])
+        for i, root in zip(self._analyzed_interval_indices, self.roots):
+            positions[i] = root.x
+        return positions

@@ -182,7 +182,7 @@ class SingleRootOneSideAnalyser:
     #  Final property computation
     # --------------------------------------------------------------------------
     @cached_property
-    def ill_behaved(self) -> float:
+    def irregular(self) -> float:
         """Relative fit error: 0 for a perfect fit (0 error), or ~1.0 if |e| ~= |f(x)|.
 
         The larger the relative error, the more pronounced are the properties of the function around the root

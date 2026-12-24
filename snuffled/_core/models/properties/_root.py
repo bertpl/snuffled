@@ -6,16 +6,18 @@ from snuffled._core.models.base import NamedArray
 class RootProperty(StrEnum):
     """Each member names a score from 0 to 1 that describes 1 property of a function around its roots.
 
-    A score is 0 if a solver that narrows down a root to a width of `dx` never notices the property, and 1 for the
-    strongest form of the property at every scale. It averages over all scales between `dx` and the interval width:
-    every doubling of the distance to the root counts equally, so most of its weight lies close to the root.
+    A score is 0 if the property never affects a solver that narrows down a root to a width of `dx`, and 1 for the
+    strongest form of the property at every scale.
+
+    A score averages over all scales between `dx` and the interval width: every doubling of the distance to the root
+    counts equally, so most of its weight lies close to the root.
 
     - IRREGULAR: how irregularly |f| grows with the distance to the root, as for noise or for a pattern that repeats
       at every scale.
     - DERIVATIVE_ZERO: how flat f is around the root. |x|**p scores 1 - 1/p for p > 1, and a stretch of zeros scores
       as infinitely flat.
-    - DERIVATIVE_INFINITE: how steep f is around the root. |x|**p scores 1 - p for p < 1, except for a p so close to 0
-      that f can hardly be told apart from a step.
+    - DERIVATIVE_INFINITE: how steep f is around the root. |x|**p scores 1 - p for p < 1. If p is so close to 0 that f
+      can hardly be told apart from a step, f scores partly or entirely on DISCONTINUOUS.
     - DISCONTINUOUS: how much f looks like a step or a pole. A pure step scores 0.5, and ever stronger poles
       approach 1, whereas FunctionProperty.DISCONTINUOUS is 1 for a pure step. A continuous function can score too:
       a very steep part looks like a step at every scale larger than its own width.

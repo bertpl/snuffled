@@ -306,7 +306,7 @@ def test_function_sampler_roots(fun: Callable[[float], float], n_roots: int):
     [
         ([0.1], [(-1.0, 1.0)]),
         ([-0.4, 0.2, 0.6], [(-1.0, -0.1), (-0.1, 0.4), (0.4, 1.0)]),
-        ([0.2, 0.2 + 1e-7], [(-1.0, 0.2 + 5e-8), (0.2 + 5e-8, 1.0)]),  # 2 roots very close together
+        ([0.2, 0.2 + 1e-7], [(-1.0, 0.2 + 5e-8), (0.2 + 5e-8, 1.0)]),  # these 2 roots are very close together
         ([-1.0 + 1e-9], [(-1.0, 1.0)]),  # near an edge
     ],
 )
@@ -324,7 +324,7 @@ def test_function_sampler_compute_root_neighborhood(
         n_fun_samples=1000,
         n_roots=100,
     )
-    # an extra sample between the 2 close roots, which the grid would miss
+    # add a sample between the 2 close roots, because the grid would miss these roots
     sampler.x_values = np.unique([*sampler.x_values, *[r + 5e-8 for r in root_positions]])
 
     # --- act --------------------------

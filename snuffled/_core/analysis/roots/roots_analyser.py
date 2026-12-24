@@ -38,20 +38,12 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
             return float(np.mean([root_props[prop] for root_props in self._props_per_root]))
 
     # --------------------------------------------------------------------------
-    #  Internal methods
+    #  Helpers
     # --------------------------------------------------------------------------
     @cached_property
     def _props_per_root(self) -> list[SnuffledRootProperties]:
         """Return the properties of each root."""
         return [
-            SingleRootAnalyser(
-                SamplesAroundRoot.from_root(
-                    root,
-                    self.function_sampler,
-                    # a root's seed depends on the root's own x, so the seed does not change when other roots
-                    # are added to or dropped from the analysis
-                    self._rng_seed.get_derived_seed("root", root.x),
-                )
-            ).extract_all()
+            SingleRootAnalyser(SamplesAroundRoot.from_root(root, self.function_sampler, self._rng_seed)).extract_all()
             for root in self.function_sampler.roots
         ]

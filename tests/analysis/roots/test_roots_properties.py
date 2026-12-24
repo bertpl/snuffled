@@ -17,6 +17,7 @@ def _power(p: float) -> Callable[[float], float]:
     """Return the function sign(x) * |x|**p, which is 0 at 0 also for a negative p."""
 
     def fun(x: float) -> float:
+        """Return sign(x) * |x|**p, or 0 at x = 0."""
         if x == 0.0:
             return 0.0
         else:
@@ -25,7 +26,7 @@ def _power(p: float) -> Callable[[float], float]:
     return fun
 
 
-def _repeating_wave(x: float) -> float:
+def _log_periodic_wave(x: float) -> float:
     """Return a line multiplied by a wave that repeats each time that x grows by a factor 10."""
     if x == 0.0:
         return 0.0
@@ -53,21 +54,21 @@ def _extract_root_props(
 @pytest.mark.parametrize(
     "fun, expected_nonzero_scores",
     [
-        # --- 1 property -----------------
+        # these functions have at most 1 property
         (lambda x: x, {}),
         (_power(1.5), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 1.5}),
         (_power(2), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 2}),
         (_power(9), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 9}),
         (_power(1 / 2), {RootProperty.DERIVATIVE_INFINITE: 1 - 1 / 2}),
         (_power(1 / 30), {RootProperty.DERIVATIVE_INFINITE: 1 - 1 / 30}),
-        (_power(1 / 1001), {RootProperty.DISCONTINUOUS: 0.5}),  # can't be told apart from a step
+        (_power(1 / 1001), {RootProperty.DISCONTINUOUS: 0.5}),  # this root can't be told apart from a step
         (lambda x: math.copysign(1.0, x), {RootProperty.DISCONTINUOUS: 0.5}),
         (_power(-1), {RootProperty.DISCONTINUOUS: 1 - 1 / 3}),
         (_power(-8), {RootProperty.DISCONTINUOUS: 1 - 1 / 10}),
         # log2(1e8) = 26.6 is the difference in log2(|f|) between the sides
         (lambda x: x if x < 0 else 1e8 * x, {RootProperty.ASYMMETRIC: 26.6 / (26.6 + 8)}),
-        # --- mixtures -------------------
-        # only the distances at which the jump or the cubic dominates count, so these scores depend on dx = 1e-9
+        # these functions mix 2 behaviors; their scores depend on dx = 1e-9, because the jump or the cubic term adds to
+        # a score only at the distances where that term dominates
         (
             lambda x: x + math.copysign(1e-6, x),
             {RootProperty.DERIVATIVE_INFINITE: 0.20, RootProperty.DISCONTINUOUS: 0.06},
@@ -85,7 +86,7 @@ def _extract_root_props(
 def test_root_properties_known_answers(
     fun: Callable[[float], float], expected_nonzero_scores: dict[RootProperty, float], seed: int
 ):
-    """Each score is close to the value that its definition gives, and close to 0 where the property is absent."""
+    """Each score is close to its theoretical value, and close to 0 where the property is absent."""
     # --- act --------------------------
     props = _extract_root_props(lambda x: fun(x - 0.0123), seed=seed)
 
@@ -98,7 +99,7 @@ def test_root_properties_known_answers(
 def test_root_properties_irregular(seed: int):
     """A pattern that repeats at every scale scores on IRREGULAR more than on any other property."""
     # --- act --------------------------
-    props = _extract_root_props(lambda x: _repeating_wave(x - 0.0123), seed=seed)
+    props = _extract_root_props(lambda x: _log_periodic_wave(x - 0.0123), seed=seed)
 
     # --- assert -----------------------
     assert 0.4 <= props[RootProperty.IRREGULAR] <= 0.6
@@ -110,7 +111,7 @@ def test_root_properties_average_over_roots():
 
     # --- arrange ----------------------
     def fun(x: float) -> float:
-        # each root has halvings beyond its neighborhood, which count as 0
+        """Return a polynomial with a flat root at 0, and ordinary roots at -0.5 and 0.5."""
         return (x + 0.5) * x**3 * (x - 0.5)
 
     # --- act --------------------------
@@ -123,7 +124,7 @@ def test_root_properties_average_over_roots():
 # ==================================================================================================
 #  Symmetry
 # ==================================================================================================
-@pytest.mark.parametrize("fun", [_power(3), _power(0.4), lambda x: x + math.copysign(1e-6, x), _repeating_wave])
+@pytest.mark.parametrize("fun", [_power(3), _power(0.4), lambda x: x + math.copysign(1e-6, x), _log_periodic_wave])
 @pytest.mark.parametrize("factor", [-1.0, 2.0**30, 2.0**-400, -(2.0**-900)])
 def test_root_properties_unchanged_by_factor(fun: Callable[[float], float], factor: float):
     """Negating f, or multiplying it by a power of 2, leaves every root score the same."""
@@ -153,10 +154,10 @@ def test_root_properties_unchanged_by_mirroring(fun: Callable[[float], float]):
     "fun",
     [
         lambda x: 0.0 if abs(x) < 1e-3 else x,  # near the root
-        lambda x: 0.0 if abs(x) > 1e-3 and abs(x) < 0.999 else x,  # far from the root
+        lambda x: 0.0 if 1e-3 < abs(x) < 0.999 else x,  # far from the root
         lambda x: 0.0 if int(1e6 * abs(x)) % 3 == 0 else x,  # at many separate points
         lambda x: 0.0 if abs(x) < 0.999 else x,  # nearly everywhere
-        lambda x: 0.0 if x < 0.5 and x > -0.999 else x,  # on 1 side only
+        lambda x: 0.0 if -0.999 < x < 0.5 else x,  # on 1 side only
         lambda x: x * 1e-320,  # wherever the subnormal product rounds to 0
     ],
 )
@@ -197,8 +198,8 @@ def test_root_properties_symmetric_stretch_of_zeros(seed: int):
     props = _extract_root_props(fun, seed=seed, dx=dx)
 
     # --- assert -----------------------
-    # near the edges of the stretch, the sample on 1 side can be 0 while the other is not, which counts as 1 of the
-    # 20 halvings
+    # near the edges of the stretch, f can be 0 at the sample on 1 side and nonzero at the sample on the other, so 1 of
+    # the 20 halvings can count as asymmetric
     assert props[RootProperty.ASYMMETRIC] <= 0.06
 
 
@@ -238,6 +239,7 @@ def test_root_properties_asymmetry_fades_toward_interval_edge():
 
     # --- arrange ----------------------
     def fun(x: float) -> float:
+        """Return a line that is 1e8 times steeper on the right side of 0."""
         if x < 0:
             return x
         else:
