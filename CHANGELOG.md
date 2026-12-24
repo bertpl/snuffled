@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Fixed
+- Fix `RootProperty` scores varying strongly with `seed` for a function that is exactly 0 on a stretch around a root
 
 ### Security
 

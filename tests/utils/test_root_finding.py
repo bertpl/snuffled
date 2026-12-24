@@ -164,6 +164,41 @@ def test_determine_root_width(true_root: float, true_root_width: float):
     assert 0.8 * true_root_width <= root.width <= 1.2 * true_root_width
 
 
+@pytest.mark.parametrize("start_offset", [-0.49, -0.2, 0.0, 0.3, 0.49])
+def test_determine_root_width_centers_root(start_offset: float):
+    """The root lies near the middle of a wide stretch of zeros, wherever in that stretch the search starts."""
+    # --- arrange ----------------------
+    true_root, zero_width = 0.3, 0.1
+    fun = partial(f_lin_with_wide_zero, root=true_root, zero_width=zero_width)
+
+    # --- act --------------------------
+    root = determine_root_width(fun, true_root + start_offset * zero_width, -1.0, 1.0, dx_min=EPS * EPS)
+
+    # --- assert -----------------------
+    # the edges of the stretch are found to within about 10% of their distance from the start
+    assert root.x == pytest.approx(true_root, abs=0.06 * zero_width)
+    assert root.fx == 0.0
+
+
+def test_determine_root_width_nonzero_middle():
+    """The root stays at the starting point if the function is not 0 in the middle of the interval found."""
+
+    # --- arrange ----------------------
+    def fun(x: float) -> float:
+        # 0 at only 2 points, so that it is nonzero between them
+        if x in (0.25, 0.5):
+            return 0.0
+        else:
+            return x - 0.3
+
+    # --- act --------------------------
+    # the search takes steps of 0.25: to the right it ends at 0.5 + 0.25, to the left at 0.5 - 0.5
+    root = determine_root_width(fun, 0.5, -1.0, 1.0, dx_min=0.5)
+
+    # --- assert -----------------------
+    assert (root.x_min, root.x, root.x_max) == (0.0, 0.5, 0.75)
+
+
 def test_determine_root_width_edge_case():
     """This test set up such that each case has a zero so wide it crosses at least one edge of [x_min, x_max]"""
 
