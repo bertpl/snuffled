@@ -51,10 +51,11 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     #  Internal methods
     # --------------------------------------------------------------------------
     def _extract_nonlinear(self) -> float:
+        """Return the nonlinearity score, computed from the sample grid and the roots of the function sampler."""
         return nonlinearity_score(
             x_values=self.function_sampler.x_values,
             fx_values=self.function_sampler.fx_values,
-            root_positions=np.array([root.x for root in self.function_sampler.roots], dtype=np.float64),
+            x_roots=np.array([root.x for root in self.function_sampler.roots], dtype=np.float64),
         )
 
     def _extract_many_zeroes(self) -> float:

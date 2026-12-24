@@ -11,15 +11,15 @@ class FunctionProperty(StrEnum):
     - NON_MONOTONIC: how much f moves back and forth. The score is 1 if f moves up as much as it moves down, and
       changes direction at least at every second sample.
     - NONLINEAR: how much more |f| differs between 2 points on either side of a root than it does for a line through
-      that root, on a logarithmic scale. The score is the average over many pairs of points, and approaches 1 as f gets
-      more strongly nonlinear, such as exp(k*x) - 1 for an increasing k.
-        - The score is 0 for every function whose |f| differs no more than for a line, also if that function is not
-          linear, such as a step between 2 values of equal size.
+      that root, on a logarithmic scale. The score is the average over many pairs of points.
+        - The score approaches 1 as f gets more strongly nonlinear, such as exp(k*x) - 1 for an increasing k.
+        - The score is 0 for every function whose |f| differs no more between those points than it does for a line, even
+          if the function is not linear, such as a step from -1 to 1.
         - The score is 0 for a function without roots; `Diagnostic.NO_ZEROS_DETECTED` flags this case.
     - DISCONTINUOUS: the share of the total up-and-down movement of f that happens in jumps. The score is 1 for a pure
       step. A very steep part of a continuous function can count as a jump.
-    - FLAT_INTERVALS: how much of f is flat, which means that neighboring samples differ by no more than rounding errors
-      do. The score is 1 for a constant function.
+    - FLAT_INTERVALS: how much of f is flat, which means that the values of f at neighboring samples differ by no more
+      than rounding errors. The score is 1 for a constant function.
     """
 
     MANY_ZEROES = "function_many_zeroes"
