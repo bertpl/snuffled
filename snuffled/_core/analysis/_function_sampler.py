@@ -116,8 +116,8 @@ class FunctionSampler:
         """Evaluate fun(x), sanitizing non-finite results so no NaN / +-inf reaches the analysis kernels.
 
         - NaN becomes FX_CLIP, and sets saw_nan: per the NAN_VALUES_DETECTED contract, all other metrics are then
-          unspecified. The value that replaces NaN is immaterial, except that it must not be 0.0, because a region of
-          NaN would then look like a region of zeros.
+          unspecified. FX_CLIP replaces NaN, not 0.0, because MAX_ZERO_WIDTH could then report a region of NaN as a
+          region where f is exactly 0. The value is immaterial otherwise.
         - +-inf becomes sign * FX_CLIP, and sets saw_inf.
         - Finite magnitudes above FX_CLIP are clipped too, for arithmetic safety, without setting a flag.
         """

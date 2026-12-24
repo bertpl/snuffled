@@ -3,10 +3,10 @@ import math
 import numba
 import numpy as np
 
-# The strength of the nonlinearity, as nonlinearity_score defines it, is 0.5 when `excess_log2_difference` has this
-# value. With 16, the score rises gradually, from slightly nonlinear functions up to functions whose |f| spans hundreds
-# of factors of 2.
-_EXCESS_LOG2_DIFFERENCE_AT_HALF_STRENGTH = 16.0
+# nonlinearity_score gives a bracket a strength of 0.5 when log2(|f|) differs between the 2 ends of the bracket by this
+# much more than it does for a line through the root. This value lets the score rise gradually, from slightly nonlinear
+# functions up to functions whose |f| spans hundreds of factors of 2.
+_EXCESS_LOG2_RATIO_AT_HALF_STRENGTH = 16.0
 
 
 # This function is not a method of FunctionAnalyser, because numba cannot compile methods.
@@ -18,9 +18,13 @@ def nonlinearity_score(x_values: np.ndarray, fx_values: np.ndarray, x_roots: np.
     points to estimate the root. The estimate is poor if |f| differs much more between the 2 points than it does for a
     line through the root.
 
-    The score is computed from the brackets between each sample and the interval end on the other side of the root. It
-    measures how much more |f| differs between the 2 ends of a bracket than it does for a line through the root, on a
-    logarithmic scale, and averages this over the samples and then over the roots.
+    Each sample forms a bracket with the interval end on the other side of the root:
+
+      - the excess of a bracket is how much more log2(|f|) differs between its 2 ends than it does for a line through
+        the root, or 0 if it differs less;
+      - the strength of the nonlinearity is excess / (excess + _EXCESS_LOG2_RATIO_AT_HALF_STRENGTH);
+      - the score is the average strength over the samples, weighted by the width of the range around each sample, and
+        then over the roots.
 
     A bracket with an end at which f is exactly 0 is skipped, because log2(|f|) is infinite there. A root for which
     every bracket is skipped counts as 0 in the average over the roots.
@@ -33,9 +37,11 @@ def nonlinearity_score(x_values: np.ndarray, fx_values: np.ndarray, x_roots: np.
     if len(x_roots) == 0:
         return 0.0
 
+    # np.log2 would warn about each f(x) that is exactly 0 if numba's JIT is disabled
     log2_abs_fx = np.array([math.log2(abs(fx)) if fx != 0.0 else -math.inf for fx in fx_values])
 
-    # the weight of a sample is the width of the range that is closer to that sample than to any other
+    # The samples are not evenly spaced, so the weight of a sample is the width of the range that is closer to that
+    # sample than to any other. Without weights, the densely sampled regions would dominate the average.
     sample_widths = np.zeros(len(x_values))
     sample_widths[:-1] += 0.5 * np.diff(x_values)
     sample_widths[1:] += 0.5 * np.diff(x_values)
@@ -54,11 +60,11 @@ def nonlinearity_score(x_values: np.ndarray, fx_values: np.ndarray, x_roots: np.
             if fx_values[i] == 0.0 or fx_values[i_opposite_end] == 0.0:
                 continue
 
-            # --- add its nonlinearity strength ---
-            log2_difference = abs(log2_abs_fx[i] - log2_abs_fx[i_opposite_end])
-            log2_difference_of_line = abs(math.log2(abs((x_values[i] - x_root) / (x_values[i_opposite_end] - x_root))))
-            excess_log2_difference = max(log2_difference - log2_difference_of_line, 0.0)
-            strength = excess_log2_difference / (excess_log2_difference + _EXCESS_LOG2_DIFFERENCE_AT_HALF_STRENGTH)
+            # --- add the bracket's strength -----
+            abs_log2_ratio = abs(log2_abs_fx[i] - log2_abs_fx[i_opposite_end])
+            abs_log2_ratio_of_line = abs(math.log2(abs((x_values[i] - x_root) / (x_values[i_opposite_end] - x_root))))
+            excess_log2_ratio = max(abs_log2_ratio - abs_log2_ratio_of_line, 0.0)
+            strength = excess_log2_ratio / (excess_log2_ratio + _EXCESS_LOG2_RATIO_AT_HALF_STRENGTH)
             weighted_sum += sample_widths[i] * strength
             used_samples_width += sample_widths[i]
         if used_samples_width > 0.0:
