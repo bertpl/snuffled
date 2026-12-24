@@ -5,9 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
-
-### Added
+## 0.2.0 (2026-12-24)
 
 ### Changed
 - **Breaking:** Change every `RootProperty` score to describe the function around a root at all scales, not only at the scale of `dx`
@@ -15,16 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Change `FunctionProperty.DISCONTINUOUS` for functions such as noise
 - Make `Snuffler.extract_all()` 2 to 4 times faster for functions with many roots
 
-### Deprecated
-
 ### Removed
 - Remove the `n_root_samples` parameter of `Snuffler`
 - Remove `Diagnostic.ALL_ROOTS_TOO_CLOSE_TO_EDGE`; roots near an interval edge are now analyzed too
 
 ### Fixed
 - Fix `RootProperty` scores varying strongly with `seed` for a function that is exactly 0 on a stretch around a root
-
-### Security
 
 ## 0.1.13 (2026-12-23)
 
