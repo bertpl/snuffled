@@ -2,9 +2,8 @@ from functools import cached_property
 
 import numpy as np
 
+from snuffled._core.analysis.sampling import SamplesAroundRoot
 from snuffled._core.models import RootProperty, SnuffledRootProperties
-
-from .samples_around_root import SamplesAroundRoot
 
 # Near a root, |f| grows as distance**p. The exponent p decides how far the root counts as a step or pole:
 # - up to _MAX_STEP_EXPONENT, it counts fully as a step or pole;

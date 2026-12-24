@@ -5,10 +5,10 @@ from snuffled._core.models import SnuffledDiagnostics, SnuffledProperties
 from snuffled._core.utils.constants import DEFAULT_N_FUN_SAMPLES, DEFAULT_N_ROOTS
 from snuffled._core.utils.rng_seed import RngSeed
 
-from ._function_sampler import FunctionSampler
 from .diagnostic import DiagnosticAnalyser
 from .function import FunctionAnalyser
 from .roots import RootsAnalyser
+from .sampling import FunctionSampler
 
 
 class Snuffler:

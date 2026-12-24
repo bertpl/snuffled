@@ -4,10 +4,11 @@ from typing import Self
 
 import numpy as np
 
-from snuffled._core.analysis._function_sampler import FunctionSampler
 from snuffled._core.models.root_analysis import Root
 from snuffled._core.utils.rng import rand_float64
 from snuffled._core.utils.rng_seed import RngSeed
+
+from .function_sampler import FunctionSampler
 
 
 @dataclass(frozen=True, eq=False)

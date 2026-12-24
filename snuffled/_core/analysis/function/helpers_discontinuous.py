@@ -3,7 +3,7 @@ import math
 import numba
 import numpy as np
 
-from snuffled._core.analysis import FunctionSampler
+from snuffled._core.analysis.sampling import FunctionSampler
 
 
 # ==================================================================================================

@@ -3,8 +3,8 @@ from functools import cached_property
 
 import numpy as np
 
-from snuffled._core.analysis._function_sampler import FunctionSampler
-from snuffled._core.analysis._property_extractor import PropertyExtractor
+from snuffled._core.analysis.extraction import PropertyExtractor
+from snuffled._core.analysis.sampling import FunctionSampler
 from snuffled._core.models import FunctionProperty, SnuffledFunctionProperties
 from snuffled._core.utils.statistics import estimate_sign_flip_frequency
 

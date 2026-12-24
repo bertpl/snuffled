@@ -4,8 +4,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.roots.samples_around_root import SamplesAroundRoot
+from snuffled._core.analysis.sampling import FunctionSampler, SamplesAroundRoot
 from snuffled._core.utils.rng_seed import RngSeed
 from snuffled._core.utils.root_finding import find_odd_root
 

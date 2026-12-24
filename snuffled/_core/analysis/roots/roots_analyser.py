@@ -3,12 +3,11 @@ from functools import cached_property
 
 import numpy as np
 
-from snuffled._core.analysis._function_sampler import FunctionSampler
-from snuffled._core.analysis._property_extractor import PropertyExtractor
+from snuffled._core.analysis.extraction import PropertyExtractor
+from snuffled._core.analysis.sampling import FunctionSampler, SamplesAroundRoot
 from snuffled._core.models import RootProperty, SnuffledRootProperties
 from snuffled._core.utils.rng_seed import RngSeed
 
-from .samples_around_root import SamplesAroundRoot
 from .single_root_analyser import SingleRootAnalyser
 
 # A sampling pass takes 1 set of samples around 1 root. The analysis makes 1 pass per _N_FUN_SAMPLES_PER_ADDED_PASS

@@ -1,7 +1,7 @@
 import numpy as np
 
-from snuffled._core.analysis._function_sampler import FunctionSampler
-from snuffled._core.analysis._property_extractor import PropertyExtractor
+from snuffled._core.analysis.extraction import PropertyExtractor
+from snuffled._core.analysis.sampling import FunctionSampler
 from snuffled._core.models.properties import Diagnostic, SnuffledDiagnostics
 
 
