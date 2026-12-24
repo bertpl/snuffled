@@ -56,7 +56,7 @@ def test_function_properties_unchanged_by_scaling_down(fun: Callable[[float], fl
 
 
 # ==================================================================================================
-#  Curve fit around each root
+#  Samples around each root
 # ==================================================================================================
 def test_root_properties_of_subnormal_function_are_finite():
     """Every root property is finite for 2**-1040 * _f_oscillating, whose values near each root are subnormal."""

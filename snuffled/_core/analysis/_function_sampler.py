@@ -11,7 +11,7 @@ from snuffled._core.utils.math import smooth_sign_array
 from snuffled._core.utils.rng import sample_without_replacement
 from snuffled._core.utils.rng_seed import RngSeed
 from snuffled._core.utils.root_finding import find_odd_root
-from snuffled._core.utils.sampling import max_x_delta, multi_scale_samples
+from snuffled._core.utils.sampling import multi_scale_samples
 from snuffled._core.utils.validation import require_min_n_samples
 
 
@@ -273,27 +273,8 @@ class FunctionSampler:
 
     @cached_property
     def roots(self) -> list[Root]:
-        """Returns at most 'n_roots' root intervals [root_min, root_max] obtained using find_root_and_width().
-
-        We start from the candidate_root_intervals and - if needed - sample 'n_roots' intervals randomly
-        to if there are too many candidate intervals.
-
-        Returns:
-            List of Root objects, with deriv_sign != 0.
-        """
-        # get intervals
-        cand_intervals, _ = self.candidate_root_intervals
-
-        # sample if needed
-        if len(cand_intervals) > self.n_roots:
-            cand_intervals = [
-                cand_intervals[i]
-                for i in sorted(
-                    sample_without_replacement(self._rng_state, 0, len(cand_intervals), self.n_roots).tolist()
-                )
-            ]
-
-        # compute roots & return
+        """Return the root found in each of at most 'n_roots' root intervals; each root has deriv_sign != 0."""
+        root_intervals, _ = self.candidate_root_intervals
         return [
             find_odd_root(
                 fun=self.f,
@@ -301,17 +282,53 @@ class FunctionSampler:
                 x_max=x_max,
                 dx_min=(EPS * EPS) * (self.x_max - self.x_min),
             )
-            for x_min, x_max in cand_intervals
+            for x_min, x_max in [root_intervals[i] for i in self._analyzed_interval_indices]
         ]
 
-    @cached_property
-    def analyzable_roots(self) -> list[Root]:
-        """Roots far enough from the interval edges for reliable two-sided analysis.
+    def compute_root_neighborhood(self, root: Root) -> tuple[float, float]:
+        """Return the range (x_left, x_right) of the x values closer to `root` than to any other sign change.
 
-        A root is analyzable only if both sides have room for the full sampling span
-        `max_x_delta(dx)`; nearer the edge, sampling `root.x ± x_delta` would fall outside
-        `[x_min, x_max]`. This list is for two-sided root analysis only; `roots` holds every root, including
-        those near the edges.
+        On each side, the range ends halfway to the next sign change of the sample grid, or at the interval edge if
+        there is none. `root` must be one of `roots`. For a root that is not in `roots`, the range would end
+        halfway to that root's own sign change.
         """
-        margin = max_x_delta(self.dx)
-        return [root for root in self.roots if (root.x - self.x_min >= margin) and (self.x_max - root.x >= margin)]
+        positions = self._sign_change_positions
+        positions_left = positions[positions < root.x]
+        positions_right = positions[positions > root.x]
+
+        if len(positions_left) > 0:
+            x_left = 0.5 * (float(np.max(positions_left)) + root.x)
+        else:
+            x_left = self.x_min
+
+        if len(positions_right) > 0:
+            x_right = 0.5 * (float(np.min(positions_right)) + root.x)
+        else:
+            x_right = self.x_max
+
+        return x_left, x_right
+
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
+    @cached_property
+    def _analyzed_interval_indices(self) -> list[int]:
+        """Return the indices of the root intervals in which `roots` searches, in increasing order.
+
+        The searched intervals are all root intervals of `candidate_root_intervals`, or a random subset of 'n_roots' of
+        them if there are more than 'n_roots'.
+        """
+        root_intervals, _ = self.candidate_root_intervals
+        if len(root_intervals) > self.n_roots:
+            return sorted(sample_without_replacement(self._rng_state, 0, len(root_intervals), self.n_roots).tolist())
+        else:
+            return list(range(len(root_intervals)))
+
+    @cached_property
+    def _sign_change_positions(self) -> np.ndarray:
+        """Return 1 position per root interval: its root if `roots` holds it, and the middle of the interval if not."""
+        root_intervals, _ = self.candidate_root_intervals
+        positions = np.array([0.5 * (x_left + x_right) for x_left, x_right in root_intervals])
+        for i, root in zip(self._analyzed_interval_indices, self.roots):
+            positions[i] = root.x
+        return positions

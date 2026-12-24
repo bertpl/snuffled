@@ -154,7 +154,7 @@ def test_single_root_one_side_analyser_fx_values(fx_sign: int, c_true: float, c_
         (1.0, 1.00, 1.00),
     ],
 )
-def test_single_root_one_side_analyser_ill_behaved(c_noise: float, min_value: float, max_value: float):
+def test_single_root_one_side_analyser_irregular(c_noise: float, min_value: float, max_value: float):
     # --- arrange ----------------------
     def fun(_x: float) -> float:
         return _x + (c_noise * noise_from_float(_x))
@@ -167,7 +167,7 @@ def test_single_root_one_side_analyser_ill_behaved(c_noise: float, min_value: fl
 
     # --- act --------------------------
     analyser = SingleRootOneSideAnalyser(dx, x_deltas, fx_values, dx_sign, fx_sign)
-    value = analyser.ill_behaved
+    value = analyser.irregular
 
     # --- assert -----------------------
     assert min_value <= value <= max_value

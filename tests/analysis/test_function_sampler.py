@@ -296,3 +296,64 @@ def test_function_sampler_roots(fun: Callable[[float], float], n_roots: int):
         assert -1.0 <= root.x_min <= root.x_max <= 1.0
         assert root.x_max - root.x_min < (4 * EPS)  # all roots are expected to be sharp
         assert np.sign(fx_min) * np.sign(fx_max) == -1
+
+
+# ==================================================================================================
+#  FunctionSampler - Root neighborhoods
+# ==================================================================================================
+@pytest.mark.parametrize(
+    "root_positions, expected_neighborhoods",
+    [
+        ([0.1], [(-1.0, 1.0)]),
+        ([-0.4, 0.2, 0.6], [(-1.0, -0.1), (-0.1, 0.4), (0.4, 1.0)]),
+        ([0.2, 0.2 + 1e-7], [(-1.0, 0.2 + 5e-8), (0.2 + 5e-8, 1.0)]),  # these 2 roots are very close together
+        ([-1.0 + 1e-9], [(-1.0, 1.0)]),  # near an edge
+    ],
+)
+def test_function_sampler_compute_root_neighborhood(
+    root_positions: list[float], expected_neighborhoods: list[tuple[float, float]]
+):
+    """The neighborhood of a root ends halfway to the next root on each side, or at the interval edge."""
+    # --- arrange ----------------------
+    sampler = FunctionSampler(
+        lambda x: math.prod(x - r for r in root_positions),
+        x_min=-1.0,
+        x_max=1.0,
+        dx=1e-10,
+        rng_seed=RngSeed(42),
+        n_fun_samples=1000,
+        n_roots=100,
+    )
+    # add a sample between the 2 close roots, because the grid would miss these roots
+    sampler.x_values = np.unique([*sampler.x_values, *[r + 5e-8 for r in root_positions]])
+
+    # --- act --------------------------
+    neighborhoods = [sampler.compute_root_neighborhood(root) for root in sampler.roots]
+
+    # --- assert -----------------------
+    assert np.array(neighborhoods) == pytest.approx(np.array(expected_neighborhoods), abs=1e-12)
+
+
+def test_function_sampler_compute_root_neighborhood_uses_all_sign_changes():
+    """The neighborhood of a root also ends halfway to a sign change in which no root was searched."""
+    # --- arrange ----------------------
+    # there are 32 roots, 1/16 apart, of which only 10 are analyzed
+    sampler = FunctionSampler(
+        lambda x: math.sin(16 * math.pi * (x - 0.01)),
+        x_min=-1.0,
+        x_max=1.0,
+        dx=1e-10,
+        rng_seed=RngSeed(42),
+        n_fun_samples=5000,
+        n_roots=10,
+    )
+    inner_roots = [root for root in sampler.roots if abs(root.x) < 0.9]
+
+    # --- act --------------------------
+    neighborhoods = [sampler.compute_root_neighborhood(root) for root in inner_roots]
+
+    # --- assert -----------------------
+    assert len(sampler.candidate_root_intervals[0]) > len(sampler.roots) == 10
+    for root, (x_left, x_right) in zip(inner_roots, neighborhoods, strict=True):
+        assert root.x - x_left == pytest.approx(1 / 32, abs=5e-3)
+        assert x_right - root.x == pytest.approx(1 / 32, abs=5e-3)

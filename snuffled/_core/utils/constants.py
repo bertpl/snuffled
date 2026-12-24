@@ -25,7 +25,6 @@ FX_CLIP = math.sqrt(sys.float_info.max) * math.sqrt(EPS)
 # at-default samplers without hard-coding the values).
 DEFAULT_N_FUN_SAMPLES = 10_000
 DEFAULT_N_ROOTS = 100
-DEFAULT_N_ROOT_SAMPLES = 100
 
 # Hard floor for every sample-count parameter: below this the analysis is not statistically useful
 # (and the sampling utilities have no headroom); constructors reject smaller values.

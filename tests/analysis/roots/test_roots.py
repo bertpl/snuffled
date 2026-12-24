@@ -15,7 +15,7 @@ def test_roots_analyser_extract_all():
         n_fun_samples=1000,
         rel_tol_scale=10.0,
     )
-    analyser = RootsAnalyser(sampler, n_root_samples=10, rng_seed=RngSeed(43))
+    analyser = RootsAnalyser(sampler, rng_seed=RngSeed(43))
 
     # --- act --------------------------
     _ = analyser.extract_all()

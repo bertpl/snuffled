@@ -153,9 +153,7 @@ def test_non_finite_hit_only_in_root_finding_is_flagged(
             return x
 
     # --- act --------------------------
-    result = extraction_method(
-        Snuffler(fun=fun, x_min=-1.0, x_max=1.0, dx=1e-9, seed=42, n_fun_samples=10, n_roots=10, n_root_samples=10)
-    )
+    result = extraction_method(Snuffler(fun=fun, x_min=-1.0, x_max=1.0, dx=1e-9, seed=42, n_fun_samples=10, n_roots=10))
 
     # --- assert -----------------------
     assert result[diagnostic] == 1.0
