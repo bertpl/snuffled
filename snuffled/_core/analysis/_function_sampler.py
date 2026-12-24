@@ -211,10 +211,10 @@ class FunctionSampler:
         return np.full(self.n_fun_samples, self.rel_tol * max(self.robust_estimated_fx_max, SMALLEST_NORMAL_FLOAT))
 
     @cached_property
-    def is_indistinguishable_from_next(self) -> np.ndarray:
-        """Each element is True if 2 consecutive fx_values can't be told apart, so it is 1 shorter than fx_values.
+    def is_fx_indistinguishable_from_next(self) -> np.ndarray:
+        """Each element is True if 2 consecutive fx_values can't be told apart; the array is 1 shorter than fx_values.
 
-        2 values can't be told apart if they differ by no more than the sum of their local tolerances, because rounding
+        Values can't be told apart if they differ by no more than the sum of their local tolerances, because rounding
         errors alone can cause such a difference.
         """
         return np.abs(self.fx_diff_values) <= self.tol_array_local[:-1] + self.tol_array_local[1:]

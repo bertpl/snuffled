@@ -15,57 +15,57 @@ from tests.helpers import is_sorted_with_tolerance, noise_from_float
 #  Test functions     (for x-range [-1,1])
 # ==================================================================================================
 def f_linear(x: float) -> float:
-    """Should be found to be 0% flat"""
+    """f should be 0% flat"""
     return x
 
 
 def f_rounded_1(x: float) -> float:
-    """Should be found to be non-0% flat"""
+    """f should be non-0% flat"""
     return round(x * 1e6) / 1e-6
 
 
 def f_rounded_2(x: float) -> float:
-    """Should be found to be >90% flat"""
+    """f should be >90% flat"""
     return round(x * 10) / 10
 
 
 def f_constant(x: float) -> float:
-    """Should be found to be fully flat"""
+    """f should be fully flat"""
     return 1.0
 
 
 def f_relu(x: float) -> float:
-    """Should be found to be ~50% flat"""
+    """f should be ~50% flat"""
     return max(0.0, x) - 0.5
 
 
 def f_exp_1(x: float) -> float:
-    """Should be found to be 0% flat, because every 2 values can be told apart, however small they are"""
+    """f should be 0% flat, because every 2 values can be told apart, however small they are"""
     return 10 ** (15 * x)
 
 
 def f_exp_2(x: float) -> float:
-    """Should be found to be ~25% flat, because 10 ** (20 * x) falls below the rounding errors of -1.0 for low x"""
+    """f should be ~25% flat, because 10 ** (20 * x) falls below the rounding errors of -1.0 for low x"""
     return (10 ** (20 * x)) - 1.0
 
 
 def f_sinh(x: float) -> float:
-    """Should be found to be 0% flat, although it is nearly 0 on most of the interval compared to its largest value"""
+    """f should be 0% flat, although most of its values are nearly 0 compared to its largest value"""
     return math.sinh(80 * x)
 
 
 def f_step(x: float) -> float:
-    """Should be found to be nearly fully flat"""
+    """f should be nearly fully flat"""
     return math.copysign(0.5, x)
 
 
 def f_step_with_rounding_noise(x: float) -> float:
-    """Should be found to be nearly fully flat, because its plateaus vary only by rounding errors"""
+    """f should be nearly fully flat, because its plateaus vary only by rounding errors"""
     return math.copysign(0.5, x) * (math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2)
 
 
 def f_mostly_zero(x: float) -> float:
-    """Should be found to be >99% flat, because it is 0 outside a very narrow range, in which it varies slowly"""
+    """f should be >99% flat, because it is 0 outside a very narrow range, in which it varies slowly"""
     if x > 0.995:
         return 1e6 + x
     else:
@@ -73,12 +73,12 @@ def f_mostly_zero(x: float) -> float:
 
 
 def f_subnormal_linear(x: float) -> float:
-    """Should be found to be 0% flat, although all its values are subnormal"""
+    """f should be 0% flat, although all its values are subnormal"""
     return 2e-309 * x
 
 
 def f_subnormal_rounded(x: float) -> float:
-    """Should be found to be fully flat, because all its values lie within a few of the smallest positive floats"""
+    """f should be fully flat, because its values differ by at most 8 times the smallest positive float"""
     return 5e-324 * round(4 * x)
 
 
@@ -168,7 +168,8 @@ def test_function_analyser_flat_intervals_trend_2():
 
     # --- arrange ----------------------
     def get_f_exp(_c: float) -> Callable[[float], float]:
-        # construct function that is more and more flat for x<0 wrt f(1.0)
+        # construct function that is flat on more and more of x<0, where 10**(_c*_x) falls below the rounding errors
+        # of -1.0
         def _f_exp(_x: float) -> float:
             # we expect 10**_c > 1.0
             return (10 ** (_c * _x)) - 1.0
