@@ -37,7 +37,7 @@ def test_roots_analyser_extract_all():
         (100, 1, 1),  # every root gets at least 1 pass
         (1000, 1, 2),
         (10_000, 1, 20),
-        (10_000, 3, 7),  # 20 passes in total, rounded up to the same number for each root
+        (10_000, 3, 7),  # 20 passes divided over 3 roots, rounded up
         (1000, 3, 1),
     ],
 )
@@ -58,25 +58,20 @@ def test_roots_analyser_n_passes(n_fun_samples: int, n_function_roots: int, expe
     analyser = RootsAnalyser(sampler, rng_seed=RngSeed(43))
 
     # --- assert -----------------------
-    assert len(analyser._props_per_pass) == expected_n_passes_per_root * len(sampler.roots)
+    assert len(analyser._props_per_root_and_pass) == expected_n_passes_per_root * len(sampler.roots)
 
 
 def test_roots_analyser_passes_lower_seed_noise():
     """With 16 passes, the IRREGULAR score varies less over the seeds than with 1 pass, around the same mean."""
-
-    # --- arrange ----------------------
-    def fun(x: float) -> float:
-        """Return a line multiplied by noise, which is irregular at every scale."""
-        return (x - 0.1) * (1 + 0.5 * noise_from_float(x))
-
-    # --- act --------------------------
+    # --- arrange / act ----------------
     scores = {}
     for n_fun_samples in [500, 8000]:
         analysers = [
             RootsAnalyser(
                 FunctionSampler(
                     n_roots=100,
-                    fun=fun,
+                    # a line multiplied by noise is irregular at every scale
+                    fun=lambda x: (x - 0.1) * (1 + 0.5 * noise_from_float(x)),
                     x_min=-1.0,
                     x_max=1.0,
                     dx=1e-10,
@@ -90,6 +85,7 @@ def test_roots_analyser_passes_lower_seed_noise():
         scores[n_fun_samples] = [analyser.extract_property(RootProperty.IRREGULAR) for analyser in analysers]
 
     # --- assert -----------------------
-    # the noise falls with the square root of the number of passes, so to about a quarter
+    # 16 passes lower the standard deviation over the seeds to about a quarter, because it falls with the square root of
+    # the number of passes; the limit is half, because a standard deviation over so few seeds is itself noisy
     assert np.std(scores[8000]) <= 0.5 * np.std(scores[500])
     assert np.mean(scores[8000]) == pytest.approx(np.mean(scores[500]), abs=0.03)

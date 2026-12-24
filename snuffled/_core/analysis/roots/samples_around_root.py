@@ -92,7 +92,8 @@ class SamplesAroundRoot:
         place within its halving, so that a pattern that repeats in every halving is not always sampled at the same
         place. `root` must be one of the roots of `function_sampler`.
 
-        Each value of `i_pass` gives other places, for the same `rng_seed`.
+        `i_pass` is the index of the sampling pass: with the same `rng_seed`, each index places the samples at different
+        random places within their halvings.
         """
         # --- halvings ---------------------------
         dx = function_sampler.dx
