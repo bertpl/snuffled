@@ -11,12 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Breaking:** Replace `FunctionProperty.HIGH_DYNAMIC_RANGE` by `FunctionProperty.NONLINEAR`, a new score for how strongly nonlinear the function is
+- Change `FunctionProperty.FLAT_INTERVALS` to the share of neighboring samples whose values can't be told apart
 
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+- Fix `FunctionProperty.FLAT_INTERVALS` being NaN for a function that is 0 almost everywhere
 
 ### Security
 

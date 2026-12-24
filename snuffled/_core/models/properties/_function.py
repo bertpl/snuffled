@@ -21,8 +21,9 @@ class FunctionProperty(StrEnum):
         - The score is 0 if f is exactly 0 at both ends of the interval, because no pair of points can then be compared.
     - DISCONTINUOUS: the share of the total up-and-down movement of f that happens in jumps. The score is 1 for a pure
       step. A very steep part of a continuous function can count as a jump.
-    - FLAT_INTERVALS: how much of f is flat, which means that the values of f at neighboring samples differ by no more
-      than rounding errors. The score is 1 for a constant function.
+    - FLAT_INTERVALS: the share of neighboring samples at which the values of f can't be told apart, because they differ
+      by no more than rounding errors. The distances between neighboring samples are spread evenly over all scales from
+      `dx` upward, so each scale counts equally. The score is 1 for a constant function, and almost 1 for a pure step.
     """
 
     MANY_ZEROES = "function_many_zeroes"

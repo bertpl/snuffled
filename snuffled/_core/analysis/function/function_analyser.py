@@ -102,8 +102,12 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         )
 
     def _extract_flat_intervals(self) -> float:
-        fx_sign = self.function_sampler.fx_diff_smooth_sign
-        return 1.0 - float(np.mean(abs(fx_sign)))
+        """Return the share of neighboring samples of the grid whose values can't be told apart.
+
+        Every pair of neighbors counts equally, whatever the distance between the 2 samples. The grid spreads those
+        distances evenly over all scales from dx upward, so each scale counts equally.
+        """
+        return float(np.mean(self.function_sampler.is_indistinguishable_from_next))
 
     @cached_property
     def _discontinuity_score(self) -> float:
