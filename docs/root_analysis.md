@@ -1,258 +1,116 @@
-## 1. Curve fitting problem
+# How the root scores are computed
 
-### 1.1 One-Sided
+snuffled gives a function 1 root score per member of `RootProperty`. Each score lies between 0 and 1. It says how strongly the function shows 1 property that makes its roots harder to find:
 
-We have values x_i, f(x_i), where...
-- f represents a shifted function such that f(0) = 0.
-- values x_i are chosen to be in [2/3, 4/3] and include [2/3, 1.0, 4/3]
-- we assume f(x_i) >= 0, or at least generally trend upwards
+| Score | Property |
+|---|---|
+| `IRREGULAR` | `\|f\|` grows irregularly with the distance to the root |
+| `DERIVATIVE_ZERO` | f is flat around the root |
+| `DERIVATIVE_INFINITE` | f is steep around the root |
+| `DISCONTINUOUS` | f looks like a step or a pole at the root |
+| `ASYMMETRIC` | `\|f\|` differs between the 2 sides of the root |
 
-We want to fit a curve g(x) to the provided data points such that we can analyse
-root properties.  g(x) will have 3 degrees of freedom a,b,c:
+## 1. The idea
 
-g(x) = a*(b + (1-b)*(x^c))
+A solver narrows down a root from the full interval `[x_min, x_max]` to a width of `dx`; all 3 values are arguments of `Snuffler`. A solver that halves its interval in every iteration evaluates the function at every scale in between, where a scale is a range of distances to the root that spans a factor of 2. It spends 1 iteration on each scale.
 
-Where we can calculate that...
-- g(0) = a*b
-- g(1) = a
-- g(2) = a*(b + (1-b)*(2^c))
+A score therefore measures at **how many of those scales** the function shows the property.
 
-Going the other way (computing a,b,c from g(0), g(1), g(2)), we get
-- a = g(1)
-- b = g(0) / g(1)
-- c = log2((g(2) - g(0))/(a*(1-b)))
+The distances to the root are split into **halvings**: halving `k` runs from `2**k * dx` to `2**(k+1) * dx`. A score is the average, over all halvings, of how strongly the function shows the property there.
 
-### 1.2. Two-Sided
+Every halving counts equally, so **most of a score's weight lies close to the root**.
 
-Given a function f(x) with f(0)=0, we can analyse the local properties of
-around the root at the left side and the right side of the root by solving the
-**one-sided** curve fitting problem **twice**:
-- once by considering f_left(x) = |f(-x)|, leading to a_l, b_l, c_l
-- once by considering f_right(x) = |f(x)|, leading to a_r, b_r, c_r
-In both cases we'd only consider positive x_i in [2/3, 4/3]
+On `[-1, 1]` with `dx = 1e-9`, about 30 halvings lie between `dx` and the interval edge. The halving farthest from the root covers about half of the distance from the root to the interval edge, but has only about 1/30 of the weight.
 
-### 1.3. Cost function
+## 2. Samples around a root
 
-For robustness reasons, we'll use the L1-like Mean-Absolute-Deviation (MAD)
-to determine goodness-of-fit.  This should make us less prone to outliers.
+snuffled looks for a root wherever f changes sign between 2 neighboring samples that it takes across the whole interval. A root at which f touches 0 without changing sign, such as that of the parabola `x * x`, is therefore not analyzed.
 
-We'll call this L(a,b,c)
+Each root is sampled **once per halving on each side**, at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 
-### 1.4. Uncertainty bounds
+A side ends at the first of:
 
-Since the provided data is expected to be noisy to some degree (could be very small
-or ery significant amount), we want to estimate bounds on the determined parameters.
+- the interval edge;
+- halfway to the nearest other sign change of f on that side, as found in the samples that snuffled takes across the whole interval;
+- halfway to the nearest sample around the root at which f has a different sign than right next to the root on that side, because another root then lies between the root and that sample.
 
-Generally speaking, we'll approach this as follows:
-- determine optimal solution and establish 'L_opt'
-- we'll compute 'L_threshold' as e.g. L_threshold = 2*'L_opt'
-- determine the parameter ranges (regions in 3D parameter space) that have L(a,b,c) <= L_threshold
-- this should give us an idea of the parameter ranges [a_min, a_max] etc...
+A side with only 1 sample counts as a side without samples, because 1 sample doesn't show how the function grows.
 
-## 2. Solution approach
+## 3. The exponent
 
-### 2.1. 3-point solution
+Close to a root, many functions behave like a power of the distance: `|f|` grows as `distance**p`.
 
-We assume we have 3 data points (which could be based on robust aggregates
-of a larger set of points, such as medians or quantiles) as follows:
-- f(x0)
-- f(1)
-- f(x1)
-with 0 < x0 < 1 < x1
+In each halving, the **exponent** `p` is the slope of `log2(|f|)` against `log2(distance)`, taken between the samples in the previous and the next halving. The first and last sample of a side have only 1 neighbor, so there the slope is taken between the sample itself and that neighbor.
 
-Now let's see if we can find a,b,c analytically such that g(x) goes through these 3 points.
-As a reminder:
+| Exponent | The function looks like |
+|---|---|
+| `p > 1` | a flat root, such as `x**3` |
+| `p = 1` | a line |
+| `0 < p < 1` | a steep root, such as the cube root of `x` |
+| `p = 0` | a step |
+| `p < 0` | a pole, such as `1/x` |
 
-g(x) = a*(b + (1-b)*(x^c))
+Where f is exactly 0 at the nearer of the 2 samples that the slope is taken between, the exponent is infinite, so a stretch of zeros counts as infinitely flat.
 
-Then we have:
-- f(x0) = a*(b + (1-b)*(x0^c))
-- f(1) = a
-- f(x1) = a*(b + (1-b)*(x1^c))
+## 4. The strength of each property
 
-#### 1) Determining a
+The **strength** says how strongly the function shows a property in 1 halving, from 0 to 1. Every strength except that of `ASYMMETRIC` is computed separately for each side of the root.
 
-Simple:
+**`DERIVATIVE_ZERO`** has strength `1 - 1/p` for `p > 1`, and 0 otherwise.
 
-    a = f(1)
+**`DERIVATIVE_INFINITE` and `DISCONTINUOUS`** both apply to exponents below 1. A very steep root and a step can hardly be told apart, so a weight `w` sets how much an exponent counts as a step or pole:
 
-#### 2) Determining c
+- `w` is 1 for `p <= 0.005`;
+- `w` is 0 for `p >= 0.03`;
+- `w` changes linearly in between.
 
-We can write:
+The strengths follow from `w` and `p`:
 
-    (f(x1) - f(1)) / (f(x1) - f(x0)) = ( x1^c - 1) / (x1^c - x0^c)
+- `DERIVATIVE_INFINITE` has strength `(1 - w) * (1 - p)`.
+- `DISCONTINUOUS` has strength `w * (1 - 1/(2 - p))`, which is 0.5 for a step and approaches 1 as a pole gets stronger.
 
-For the special case of x0=0.5 and x1=2.0, we get...
+**`IRREGULAR`** compares each sample with the 2 samples next to it on the same side.
 
-    (f(2) - f(1)) / (f(1) - f(0.5)) = ( 2^c - 1) / (1 - 0.5^c)
-                                    = ( 2^c - 1) / (1 - 2^-c)
-                                    =    (l - 1) / (1 - 1/l)
-                                    =  l*(l - 1) / (l - 1)
-                                    =  l
-                                    =  2^c
+On a plot of `log2(|f|)` against `log2(distance)`, the strength is the vertical distance between the sample and the straight line through those 2 neighbors, limited to 1. A power of the distance is a straight line on that plot, so it has strength 0.
 
-Hence
+The strength is also 0 where f is exactly 0 at any of the 3 samples, and at the first and last sample of a side, because these have only 1 neighbor.
 
-    c = log2((f(2) - f(1)) / (f(1) - f(0.5)))
+**`ASYMMETRIC`** compares the 2 sides. With `d` the absolute difference between their values of `log2(|f|)`, the strength is `d / (d + 8)`, so it is 0.5 where `|f|` on one side is `2**8` times `|f|` on the other. The strength is 0 where a side has no sample.
 
-Note that the above trick can be applied for any x0,x1 as long as x0*x1=1
+**An irregular halving counts less for the 3 properties that follow from the exponent**, because its exponent is unreliable. The strengths of `DERIVATIVE_ZERO`, `DERIVATIVE_INFINITE` and `DISCONTINUOUS` are multiplied by 1 minus the strength of `IRREGULAR`.
 
-#### 3) Determining b
+## 5. From strengths to scores
 
-From our regular expression
+The score of 1 root averages the strengths:
 
-    g(x) = a*(b + (1-b)*(x^c))
+- **Over the sides:** in each halving, the average covers only the sides on which that halving starts inside the interval. Beyond the nearer interval edge, only the side toward the farther edge therefore counts. The strength of `ASYMMETRIC` needs both sides, so it is 0 there.
+- **Over the halvings:** the average covers all halvings up to the farther interval edge. On a side that ends before the interval edge, the strengths beyond the end of that side count as 0, because the points there lie closer to another root.
 
-we can write:
+The score of the function is the average over its roots. If the function has more roots than the `n_roots` argument of `Snuffler`, a random subset of that size is analyzed. Without roots, every score is 0, and `Diagnostic.NO_ZEROS_DETECTED` flags this case.
 
-    (f(x1) - f(x0)) / f(1) = (1-b) * (x1^c - x0^c)
+## 6. Examples
 
-And hence we have
+These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`, at the default settings of `Snuffler`. Every function has its root at `x = 0`, and its value there is set to 0, also for `1/x`. In the table, `x**p` stands for `sign(x) * abs(x)**p`.
 
-    b = 1 - (f(x1) - f(x0)) / (f(1) * (x1^c - x0^c))
-
-
-#### Special case: deriving c from a,b
-
-If for some reason we have already determined (or we assume a value for) b,
-before compute c, we can more easily compute c:
-
-    (f(x1) - f(1)) / (f(1) * (1-b)) = (x1^c - 1)
-hence
-
-    x1^c = 1 + (f(x1) - f(1)) / (f(1) * (1-b))
-
-and
-
-    c = log2( 1 + (f(x1) - f(1)) / (f(1) * (1-b)) ) / log2( x1 )
-
-This will find 'c', given 'b', such that g(x1) - g(1) matches f(x1) - f(1).
-
-#### Special case: varying b,c while keeping dgdx(x=1) constant
-
-This means we vary b,c such that the slope at x=1 stays constant.  In other words,
-we play with the curvature (2nd order deriv) of the curve such that g(0) = a*b changes,
-without changing dgdx(x=1).  This direction of changing the parameters along a curve
-is expected to be the most uncertain direction, i.e. the least well-defined direction
-based on the provided data.
-
-Let's first determine an expression for dgdx(x=1).  We start from g(x):
-
-g(x) = a*(b + (1-b)*(x^c))
-
-And derive
-
-dg/dx = a*(1-b)*c*x^(c-1)
-
-Which results in
-
-dg/dx(x=1) = a*(1-b)*c
-
-**SOLUTION**
-
-Assuming a stays constant, we need to keep (1-b)*c constant and = dg/dx(x=1) / a
-
-#### Special case: varying b,c while keeping g(x1) constant
-
-Let's first determine g(x1) for reference parameters a',b',c':
-
-  cte = a'*(b' + (1-b')*(x1^c'))
-
-We will keep a=a' constant as well, so we need to make sure that
-
-b + (1-b)*(x1^c) = (cte/a')
-
-x1^c = ((cte/a') - b) / (1-b)
-
-and hence
-
-c = log2( ((f(x1)/a') - b) / (1-b) ) / log2(x1)
-
-#### Special case: varying b,c while keeping g(x0) constant
-
-Very similar to previous case
-
-c = log2( ((f(x0)/a') - b) / (1-b) ) / log2(x0)
-
-#### Special case: varying a,c while keeping g(x1) constant
-
-Let's first determine g(x1) for reference parameters a',b',c':
-
-  cte = a'*(b' + (1-b')*(x1^c'))
-
-We will keep b=b' constant as well, so we need to make sure that
-
-a*(b' + (1-b')*(x1^c)) = cte
-  hence
-a*(1-b')*(x1^c) = cte - (a*b')
-  and
-x1^c = (cte - (a*b'))/(a*(1-b'))
-  and therefore
-c = log2(  (cte - (a*b'))/(a*(1-b'))  ) / log2(x1)
-
-#### Special case: varying b, c while keeping g(r) - g(1/r) constant
-
-We could e.g. take r = 2*sqrt(2), if we know that all x-values lie in [1/r, r].
-
-So Let's compute g(r) - g(1/r) for parameters a',b',c'
-
-    g(r) - g(1/r) = a'*(b' + (1-b')*(r^c')) - a'*(b' + (1-b')*((1/r)^c'))
-                  = a'*(1-b')*(r^c' - (1/r)^c')
-
-INTERMEZZO:
-
-We can rewrite `r^c' - (1/r)^c'` into something simpler:
-
-    r^c' - (1/r)^c' = r^c' - r^-c'
-                    = e^(ln(r)*c') - e^(-ln(r)*c')
-                    = 2 * (1/2) * e^(ln(r)*c') - e^(-ln(r)*c')
-                    = 2 * sinh(ln(r) * c')
-
-So we get the following expression for `g(r) - g(1/r)`:
-
-    g(r) - g(1/r) = a'*(1-b')*2*sinh(ln(r)*c')
-
-If we now want to vary b,c (keeping a=a' constant) such that g(r) - g(1/r) stays constant, we get:
-
-          a*(1-b)*2*sinh(ln(r)*c)  =      a'*(1-b')*2*sinh(ln(r)*c')
-            (1-b)*2*sinh(ln(r)*c)  =         (1-b')*2*sinh(ln(r)*c')
-                   sinh(ln(r)*c)   =         (1-b')*2*sinh(ln(r)*c') /     (2*(1-b))
-                        ln(r)*c    = asinh(  (1-b')*2*sinh(ln(r)*c') /     (2*(1-b)) )
-                              c    = asinh(  (1-b')*2*sinh(ln(r)*c') /     (2*(1-b)) ) / ln(r)
-                              c    = asinh(  (1-b') * sinh(ln(r)*c') /        (1-b)  ) / ln(r)
-                              c    = asinh(           sinh(ln(r)*c') * (1-b')/(1-b)  ) / ln(r)
-
-In the special case when we choose `r=e` (coincidentally `2*sqrt(2) ~= 2.82 ~= 2.78 ~= e`), we get:
-
-    c   =   asinh( sinh(c') * (1-b')/(1-b) )
-
-
-#### Special case: varying a, c while keeping g(r) - g(1/r) constant
-
-We'll start from the expression we derived earlier:
-
-    g(r) - g(1/r) = a'*(1-b')*2*sinh(ln(r)*c')
-
-If we now want to vary a,c (keeping b=b' constant) such that g(r) - g(1/r) stays constant, we get:
-
-          a*(1-b)*2*sinh(ln(r)*c)  =         a'*(1-b')*2 * sinh(ln(r)*c')
-                  a*sinh(ln(r)*c)  =         a'          * sinh(ln(r)*c')
-                    sinh(ln(r)*c)  =        (a'/a)       * sinh(ln(r)*c')
-                               c   = asinh( (a'/a)       * sinh(ln(r)*c') ) / ln(r)
-
-Again, in the special case when we choose `r=e`, we get:
-
-    c   =   asinh( sinh(c') * (a'/a) )
-
-
-#### Special case: varying a, b while keeping g(r) - g(1/r) constant
-
-We'll start from the expression we derived earlier:
-
-    g(r) - g(1/r) = a'*(1-b')*2*sinh(ln(r)*c')
-
-If we now want to vary a,b (keeping c=c' constant) such that g(r) - g(1/r) stays constant, we get:
-
-          a*(1-b)*2*sinh(ln(r)*c)  =  a'*(1-b')*2 * sinh(ln(r)*c')
-                          a*(1-b)  =  a'*(1-b')
-                          a        =  a'*(1-b')/(1-b)
+| Function | `IRREGULAR` | `DERIVATIVE_ZERO` | `DERIVATIVE_INFINITE` | `DISCONTINUOUS` | `ASYMMETRIC` |
+|---|---|---|---|---|---|
+| `x` | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| `x**3` | 0.00 | 0.67 | 0.00 | 0.00 | 0.00 |
+| `x**9` | 0.00 | 0.89 | 0.00 | 0.00 | 0.00 |
+| `x**3 + 1e-12 * x` | 0.03 | 0.45 | 0.00 | 0.00 | 0.00 |
+| `x`, but 0 for `abs(x) < 1e-3` | 0.00 | 0.70 | 0.00 | 0.00 | 0.00 |
+| `x**(1/3)` | 0.00 | 0.00 | 0.67 | 0.00 | 0.00 |
+| `sign(x)` | 0.00 | 0.00 | 0.00 | 0.50 | 0.00 |
+| `x + 1e-6 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.07 | 0.00 |
+| `x + 1e-3 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.23 | 0.00 |
+| `tanh(1e6 * x)` | 0.02 | 0.00 | 0.07 | 0.30 | 0.00 |
+| `1/x` | 0.00 | 0.00 | 0.00 | 0.67 | 0.00 |
+| `x` for `x < 0`, `10 * x` for `x >= 0` | 0.00 | 0.00 | 0.00 | 0.00 | 0.29 |
+| `x` for `x < 0`, `x**3` for `x >= 0` | 0.00 | 0.33 | 0.00 | 0.00 | 0.71 |
+| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.49 | 0.08 | 0.13 | 0.01 | 0.00 |
+
+Averaging over all scales lowers a score when only some halvings show the property:
+
+- **`x**3 + 1e-12 * x`** is a line very close to the root, and a cubic farther out. It scores as flat only for the halvings in which the cubic dominates.
+- **`x + 1e-3 * sign(x)`** looks like a step close to the root, where the jump dominates, and like a line farther out. A smaller jump dominates in fewer halvings, and scores lower on `DISCONTINUOUS`. Between the step and the line, the exponent passes through the values of a steep root, so the function also scores on `DERIVATIVE_INFINITE`.
+- **`tanh(1e6 * x)`** is continuous, but looks like a step at every distance beyond `1e-6`. At those distances, a solver can't tell the function from a step, so the function scores on `DISCONTINUOUS`.
