@@ -8,10 +8,11 @@ class FunctionProperty(StrEnum):
 
     - MANY_ZEROES: how small the interval owned by each root is, compared to the whole interval. The interval owned by a
       root holds the points that are closer to that root than to any other sign change of f.
-        - The score is the share of the halvings from the width of the whole interval down to `dx`, an argument of
-          `Snuffler`, that lie outside the interval owned by a root. It is the average over the analyzed roots.
-        - For n evenly spread roots, the score is log(n) / log(width / dx). It is higher if those roots are clustered in
-          a small part of the interval.
+        - Bisection halves the whole interval until its width is `dx`, an argument of `Snuffler`. The score is the share
+          of those halvings that it takes to get down to the width of the interval owned by a root, averaged over the
+          analyzed roots.
+        - For n evenly spread roots, the score is log(n) / log(width / dx). The score is higher if those roots are
+          clustered in a small part of the interval.
         - The score is 0 if the samples show at most 1 sign change.
     - NON_MONOTONIC: how much f moves back and forth. The score is 1 if f moves up as much as it moves down, and
       changes direction at least at every second sample.

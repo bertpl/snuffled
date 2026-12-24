@@ -40,23 +40,23 @@ def f_zero_on_stretch(x: float) -> float:
 
 
 def f_underflowing(x: float) -> float:
-    """Return a function with 1 sign change, which fades to exactly 0 around it."""
+    """Return a function with 1 sign change, which underflows to exactly 0 around it."""
     if abs(x) < 0.01:
         return 0.0
     else:
         return x * math.exp(-1 / (x * x))
 
 
-def f_sine(x: float, n: int) -> float:
-    """Return a sine with n evenly spread roots."""
-    return math.sin(1.0 + x * n * 0.5 * math.pi)
+def f_sine(x: float, n_function_roots: int) -> float:
+    """Return a sine with `n_function_roots` evenly spread roots."""
+    return math.sin(1.0 + x * n_function_roots * 0.5 * math.pi)
 
 
-def f_cluster(x: float, n: int, width: float) -> float:
-    """Return a function with n evenly spread roots within `width` around x = 0.1, and none elsewhere."""
+def f_cluster(x: float, n_function_roots: int, width: float) -> float:
+    """Return a function with `n_function_roots` roots, evenly spread within `width` around x = 0.1."""
     x_in_cluster = (x - 0.1) / width
     if abs(x_in_cluster) < 0.5:
-        return math.sin(n * math.pi * (x_in_cluster + 0.5) - 0.5 * math.pi)
+        return math.sin(n_function_roots * math.pi * (x_in_cluster + 0.5) - 0.5 * math.pi)
     else:
         return math.copysign(1.0, x_in_cluster)
 
@@ -71,34 +71,37 @@ def test_function_analyser_many_zeroes_at_most_1_root(fun: Callable[[float], flo
     assert _extract_many_zeroes(fun) == 0.0
 
 
-@pytest.mark.parametrize("n", [2, 3, 10, 100, 1000])
+@pytest.mark.parametrize("n_function_roots", [2, 3, 10, 100, 1000])
 @pytest.mark.parametrize("n_roots", [10, 100])
-def test_function_analyser_many_zeroes_evenly_spread_roots(n: int, n_roots: int):
-    """The score of n evenly spread roots is log(n) / log(width / dx), also if only some roots are analyzed."""
+def test_function_analyser_many_zeroes_evenly_spread_roots(n_function_roots: int, n_roots: int):
+    """The score of n evenly spread roots is log(n) / log(width / dx), also if only some of them are analyzed."""
     # --- act --------------------------
-    score = _extract_many_zeroes(partial(f_sine, n=n), n_roots=n_roots)
+    score = _extract_many_zeroes(partial(f_sine, n_function_roots=n_function_roots), n_roots=n_roots)
 
     # --- assert -----------------------
-    assert score == pytest.approx(math.log(n) / math.log(2.0 / _DX), abs=0.02)
+    assert score == pytest.approx(math.log(n_function_roots) / math.log(2.0 / _DX), abs=0.02)
 
 
-@pytest.mark.parametrize("n, width", [(11, 0.1), (101, 0.1), (1001, 0.1), (101, 0.03)])
-def test_function_analyser_many_zeroes_clustered_roots(n: int, width: float):
+@pytest.mark.parametrize("n_function_roots, width", [(11, 0.1), (101, 0.1), (1001, 0.1), (101, 0.03)])
+def test_function_analyser_many_zeroes_clustered_roots(n_function_roots: int, width: float):
     """Roots that are clustered score higher than equally many roots that are evenly spread."""
     # --- act --------------------------
-    score_of_cluster = _extract_many_zeroes(partial(f_cluster, n=n, width=width))
-    score_of_evenly_spread_roots = _extract_many_zeroes(partial(f_sine, n=n))
+    score_of_cluster = _extract_many_zeroes(partial(f_cluster, n_function_roots=n_function_roots, width=width))
+    score_of_evenly_spread_roots = _extract_many_zeroes(partial(f_sine, n_function_roots=n_function_roots))
 
     # --- assert -----------------------
-    # roots that are evenly spread over the whole interval at the same distance from each other
-    max_score = math.log(n * 2.0 / width) / math.log(2.0 / _DX)
+    # max_score is the score if roots as close together as those in the cluster filled the whole interval
+    max_score = math.log(n_function_roots * 2.0 / width) / math.log(2.0 / _DX)
     assert score_of_evenly_spread_roots + 0.05 < score_of_cluster < max_score
 
 
 def test_function_analyser_many_zeroes_more_roots_than_grid_resolves():
     """The score keeps rising with the number of roots when the sample grid can no longer resolve them."""
     # --- act --------------------------
-    scores = [_extract_many_zeroes(partial(f_sine, n=n)) for n in [10**3, 10**4, 10**5, 10**7]]
+    scores = [
+        _extract_many_zeroes(partial(f_sine, n_function_roots=n_function_roots))
+        for n_function_roots in [10**3, 10**4, 10**5, 10**7]
+    ]
 
     # --- assert -----------------------
     assert all(score_2 > score_1 + 0.1 for score_1, score_2 in zip(scores[:-1], scores[1:]))

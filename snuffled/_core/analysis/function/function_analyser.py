@@ -4,7 +4,7 @@ from functools import cached_property
 import numpy as np
 
 from snuffled._core.analysis.extraction import PropertyExtractor
-from snuffled._core.analysis.sampling import FunctionSampler, RootSurroundingsSampler, SamplesAroundRoot
+from snuffled._core.analysis.sampling import RootSurroundingsSampler, SamplesAroundRoot
 from snuffled._core.models import FunctionProperty, SnuffledFunctionProperties
 from snuffled._core.models.root_analysis import Root
 
@@ -16,15 +16,15 @@ from .helpers_nonlinear import nonlinearity_score
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     """Extract the function properties of a sampled function.
 
-    A property has the same value whichever properties or other analyses were extracted before it.
+    A property has the same value whichever properties were extracted, or other analyses were run, before it.
     """
 
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, function_sampler: FunctionSampler, root_surroundings_sampler: RootSurroundingsSampler) -> None:
-        """Set up the analysis; `root_surroundings_sampler` must sample around the roots of `function_sampler`."""
-        super().__init__(function_sampler)
+    def __init__(self, root_surroundings_sampler: RootSurroundingsSampler) -> None:
+        """Set up the analysis of the function that `root_surroundings_sampler` samples."""
+        super().__init__(root_surroundings_sampler.function_sampler)
         self._root_surroundings_sampler = root_surroundings_sampler
 
     # --------------------------------------------------------------------------
@@ -60,17 +60,12 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         )
 
     def _extract_many_zeroes(self) -> float:
-        """Return how much smaller than the whole interval the interval owned by a root is.
+        """Return the score that `FunctionProperty.MANY_ZEROES` defines, averaged also over the sampling passes.
 
-        The interval owned by a root holds the points that are closer to that root than to any other sign change of f.
-        The score is the share of the halvings from the width of the whole interval down to dx that lie outside the
-        interval owned by the root, averaged over the analyzed roots and the sampling passes.
-
-        The score is exactly 0 if the sample grid shows at most 1 sign change. Otherwise, rounding noise around a single
-        root could look like many roots.
+        The score is exactly 0 if the sample grid shows at most 1 sign change, because rounding noise around a single
+        root could otherwise look like many roots.
         """
-        root_intervals, _ = self.function_sampler.candidate_root_intervals
-        if len(root_intervals) <= 1:
+        if len(self.function_sampler.candidate_root_intervals) <= 1:
             return 0.0
 
         owned_widths = [
@@ -97,26 +92,21 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
 
     @cached_property
     def _discontinuity_score(self) -> float:
-        """Return the discontinuity score, computed from the samples of the grid, the root search and extra samples.
-
-        The samples of the root search are needed to recognize a small jump across 0, because the grid alone is too
-        coarse to show it. The samples around the roots are left out: they would change the score of a function that
-        varies at every scale, such as noise, by an amount that depends on which roots are analyzed.
-        """
+        """Return the discontinuity score; computing it evaluates the function at up to `n_fun_samples` extra points."""
         return discontinuity_score(
             function_sampler=self.function_sampler,
             n_samples=self.function_sampler.n_fun_samples,
         )
 
     def _compute_width_owned_by_root(self, root: Root, samples: SamplesAroundRoot) -> float:
-        """Return the width of the interval owned by `root`, which `_extract_many_zeroes` defines.
+        """Return the width of the interval owned by `root`, which `FunctionProperty.MANY_ZEROES` defines.
 
         On each side, the interval ends halfway to the nearest other sign change, or at the edge of the whole interval.
-        The sample grid alone can't resolve more than about 1,000 roots, so a sample around the root can show a nearer
-        sign change.
+        The sample grid misses sign changes that lie closer together than its samples, so a sample around the root can
+        show a nearer sign change.
         """
-        sign_change_distances = np.minimum(
-            self.function_sampler.compute_sign_change_distances(root), samples.wrong_sign_distances
+        nearest_sign_change_distances = np.minimum(
+            self.function_sampler.compute_nearest_sign_change_distances(root), samples.wrong_sign_sample_distances
         )
         edge_distances = [root.x - self.function_sampler.x_min, self.function_sampler.x_max - root.x]
-        return float(np.sum(np.minimum(0.5 * sign_change_distances, edge_distances)))
+        return float(np.sum(np.minimum(0.5 * nearest_sign_change_distances, edge_distances)))

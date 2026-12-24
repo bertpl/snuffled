@@ -17,9 +17,6 @@ _N_FUN_SAMPLES_PER_ADDED_PASS = 500
 class RootSurroundingsSampler:
     """`RootSurroundingsSampler` samples the function around each root of a function sampler, and keeps the samples.
 
-    All analyses that need samples around the roots share 1 object of this class, so that the function is sampled there
-    only once.
-
     The function is sampled around each root in 1 or more passes, which differ only in the random places of the samples.
     A function with few roots gets more passes per root, because averaging over many roots already reduces the effect of
     the random places.
@@ -30,8 +27,8 @@ class RootSurroundingsSampler:
     # --------------------------------------------------------------------------
     def __init__(self, function_sampler: FunctionSampler, rng_seed: RngSeed) -> None:
         """Set up the sampling; `rng_seed` determines where the function is sampled around each root."""
-        self._function_sampler = function_sampler
-        # another label would move every sample, and so change every score that uses the samples
+        self.function_sampler = function_sampler
+        # another label than "roots_analyser" would move every sample, and so change every score that uses the samples
         self._rng_seed = rng_seed.get_derived_seed("roots_analyser")
 
     # --------------------------------------------------------------------------
@@ -41,18 +38,19 @@ class RootSurroundingsSampler:
     def samples_per_root_and_pass(self) -> list[list[SamplesAroundRoot]]:
         """Return a list per root of the function sampler, with the samples of each pass around that root.
 
-        The function is sampled on first use. Every root has the same number of passes.
+        The outer list has the same order as `FunctionSampler.roots`. The function is sampled on first use. Every root
+        has the same number of passes.
         """
-        roots = self._function_sampler.roots
+        roots = self.function_sampler.roots
         if len(roots) == 0:
             return []
 
         n_passes_per_root = math.ceil(
-            self._function_sampler.n_fun_samples / (_N_FUN_SAMPLES_PER_ADDED_PASS * len(roots))
+            self.function_sampler.n_fun_samples / (_N_FUN_SAMPLES_PER_ADDED_PASS * len(roots))
         )
         return [
             [
-                SamplesAroundRoot.from_root(root, self._function_sampler, self._rng_seed, i_pass=i_pass)
+                SamplesAroundRoot.from_root(root, self.function_sampler, self._rng_seed, i_pass=i_pass)
                 for i_pass in range(n_passes_per_root)
             ]
             for root in roots

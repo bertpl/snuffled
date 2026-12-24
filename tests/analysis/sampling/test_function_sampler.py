@@ -282,7 +282,7 @@ def test_function_sampler_roots(fun: Callable[[float], float], n_roots: int):
     sampler = FunctionSampler(
         fun, x_min=-1, x_max=1, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=n_roots, rel_tol_scale=10.0
     )
-    candidate_root_intervals, _ = sampler.candidate_root_intervals
+    candidate_root_intervals = sampler.candidate_root_intervals
 
     # --- act --------------------------
     roots = sampler.roots
@@ -305,14 +305,14 @@ def test_function_sampler_grid_and_root_search_samples():
         f_roots_linear, x_min=-1, x_max=1, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100
     )
     _ = sampler.roots
-    samples_after_root_search = sampler.function_cache()
+    samples_by_end_of_root_search = sampler.function_cache()
 
     # --- act --------------------------
     _ = sampler.f(0.123456)
     samples = sampler.grid_and_root_search_samples
 
     # --- assert -----------------------
-    assert samples == samples_after_root_search
+    assert samples == samples_by_end_of_root_search
     assert set(samples) > set(zip(sampler.x_values, sampler.fx_values))
 
 
@@ -327,7 +327,7 @@ def test_function_sampler_grid_and_root_search_samples():
         ([0.2, 0.2 + 1e-7], [(math.inf, 1e-7), (1e-7, math.inf)]),  # these 2 roots are very close together
     ],
 )
-def test_function_sampler_compute_sign_change_distances(
+def test_function_sampler_compute_nearest_sign_change_distances(
     root_positions: list[float], expected_distances: list[tuple[float, float]]
 ):
     """The distances run from a root to the next root on each side, and are inf if there is none."""
@@ -345,14 +345,14 @@ def test_function_sampler_compute_sign_change_distances(
     sampler.x_values = np.unique([*sampler.x_values, *[r + 5e-8 for r in root_positions]])
 
     # --- act --------------------------
-    distances = [sampler.compute_sign_change_distances(root) for root in sampler.roots]
+    distances = [sampler.compute_nearest_sign_change_distances(root) for root in sampler.roots]
 
     # --- assert -----------------------
     assert np.array(distances) == pytest.approx(np.array(expected_distances), abs=1e-12)
 
 
-def test_function_sampler_compute_sign_change_distances_uses_all_sign_changes():
-    """The distances also count a sign change in which no root was searched."""
+def test_function_sampler_compute_nearest_sign_change_distances_uses_all_sign_changes():
+    """The distances also take into account a sign change where `roots` did not search for a root."""
     # --- arrange ----------------------
     # there are 32 roots, 1/16 apart, of which only 10 are analyzed
     sampler = FunctionSampler(
@@ -367,8 +367,8 @@ def test_function_sampler_compute_sign_change_distances_uses_all_sign_changes():
     inner_roots = [root for root in sampler.roots if abs(root.x) < 0.9]
 
     # --- act --------------------------
-    distances = [sampler.compute_sign_change_distances(root) for root in inner_roots]
+    distances = [sampler.compute_nearest_sign_change_distances(root) for root in inner_roots]
 
     # --- assert -----------------------
-    assert len(sampler.candidate_root_intervals[0]) > len(sampler.roots) == 10
+    assert len(sampler.candidate_root_intervals) > len(sampler.roots) == 10
     assert np.array(distances) == pytest.approx(np.full((len(inner_roots), 2), 1 / 16), abs=1e-2)

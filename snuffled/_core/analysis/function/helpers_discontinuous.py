@@ -96,6 +96,10 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
     n_samples_remaining = n_samples
 
     # --- iterative sampling ---------------------
+    # The samples of the root search are needed to recognize a small jump across 0, because the grid alone is too coarse
+    # to show it. The samples of `RootSurroundingsSampler` are left out: they would change the score of a function that
+    # varies at every scale, such as noise, by an amount that depends on which roots are analyzed.
+    #
     # The samples stay sorted by x across iterations: each iteration merges its new samples into them, so the
     # initial samples are sorted only once.
     samples = sorted(function_sampler.grid_and_root_search_samples)

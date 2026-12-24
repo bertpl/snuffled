@@ -133,14 +133,6 @@ class FunctionSampler:
         else:
             return raw
 
-    def sample_grid_and_find_roots(self) -> None:
-        """Evaluate the function on every point of x_values, and find its roots.
-
-        Only the first call does any work, because `fx_values` and `roots` are cached.
-        """
-        _ = self.fx_values
-        _ = self.roots
-
     @cached_property
     def x_values(self) -> np.ndarray:
         """Returns an array of x-values in [x_min, x_max] that we use to sample the function and infer its properties.
@@ -250,15 +242,10 @@ class FunctionSampler:
     #  Specialized - Roots
     # --------------------------------------------------------------------------
     @cached_property
-    def candidate_root_intervals(self) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
-        """Return a list of 'root intervals' and 'non-root intervals' for root finding.
+    def candidate_root_intervals(self) -> list[tuple[float, float]]:
+        """Return the intervals between 2 consecutive nonzero samples that differ in sign, as (x_left, x_right)-tuples.
 
-        The root intervals serve as candidates (but potentially too many) for root finding.
-
-        Returns:
-            Tuple (root_intervals, non_root_intervals) of 2 lists of (x_left, x_right)-tuples. Each tuple spans 2
-            consecutive nonzero samples. root_intervals holds the intervals whose endpoints differ in sign;
-            non_root_intervals holds those whose endpoints have the same sign.
+        The intervals serve as candidates (but potentially too many) for root finding.
         """
         # multi-scale samples as (x, fx)-tuples
         samples = list(zip(self.x_values, self.fx_values))
@@ -266,19 +253,11 @@ class FunctionSampler:
         # remove 0-valued samples, we are looking for strict sign flips
         samples = [(x, fx) for x, fx in samples if (fx != 0.0)]
 
-        # split in root- and non-root-intervals
-        root_intervals = []
-        non_root_intervals = []
-        for (x_left, fx_left), (x_right, fx_right) in zip(samples[:-1], samples[1:]):
-            if np.sign(fx_left) != np.sign(fx_right):
-                # sign flip
-                root_intervals.append((x_left, x_right))
-            else:
-                # no sign flip
-                non_root_intervals.append((x_left, x_right))
-
-        # we're done
-        return root_intervals, non_root_intervals
+        return [
+            (x_left, x_right)
+            for (x_left, fx_left), (x_right, fx_right) in zip(samples[:-1], samples[1:])
+            if np.sign(fx_left) != np.sign(fx_right)
+        ]
 
     @cached_property
     def roots(self) -> list[Root]:
@@ -286,20 +265,20 @@ class FunctionSampler:
         roots, _ = self._root_search_result
         return roots
 
-    @cached_property
+    @property
     def grid_and_root_search_samples(self) -> list[tuple[float, float]]:
         """Each (x, f(x))-tuple is a sample of the sample grid or of the root search.
 
-        The samples that other analyses take are never included, whichever analyses have already run.
+        The samples of other analyses are never included, whichever analyses have already run.
         """
         _, samples = self._root_search_result
         return samples
 
-    def compute_sign_change_distances(self, root: Root) -> np.ndarray:
+    def compute_nearest_sign_change_distances(self, root: Root) -> np.ndarray:
         """Return the distances from `root` to the next sign change of the sample grid on its left and on its right.
 
         A distance is inf if there is no other sign change on that side. `root` must be one of `roots`. For a root that
-        is not in `roots`, the distance could be that to the root's own sign change.
+        is not in `roots`, this method could return the distance to the root's own sign change.
         """
         offsets = self._sign_change_positions - root.x
         return np.array([np.min(distances[distances > 0], initial=np.inf) for distances in (-offsets, offsets)])
@@ -309,12 +288,12 @@ class FunctionSampler:
     # --------------------------------------------------------------------------
     @cached_property
     def _root_search_result(self) -> tuple[list[Root], list[tuple[float, float]]]:
-        """Search the roots, and return them with all (x, f(x)) samples taken by the end of the search.
+        """Search for the roots, and return them with all (x, f(x)) samples taken by the end of the search.
 
-        Every analysis that samples the function elsewhere starts from the roots, so at the end of the search the
-        function cache holds only the samples of the grid and of the search itself.
+        Every analysis that takes samples of its own needs the roots first. At the end of the search, the function cache
+        therefore holds only the samples of the grid and of the search itself.
         """
-        root_intervals, _ = self.candidate_root_intervals
+        root_intervals = self.candidate_root_intervals
         roots = [
             find_odd_root(
                 fun=self.f,
@@ -333,7 +312,7 @@ class FunctionSampler:
         The searched intervals are all root intervals of `candidate_root_intervals`, or a random subset of 'n_roots' of
         them if there are more than 'n_roots'.
         """
-        root_intervals, _ = self.candidate_root_intervals
+        root_intervals = self.candidate_root_intervals
         if len(root_intervals) > self.n_roots:
             return sorted(sample_without_replacement(self._rng_state, 0, len(root_intervals), self.n_roots).tolist())
         else:
@@ -342,7 +321,7 @@ class FunctionSampler:
     @cached_property
     def _sign_change_positions(self) -> np.ndarray:
         """Return 1 position per root interval: its root if `roots` holds it, and the middle of the interval if not."""
-        root_intervals, _ = self.candidate_root_intervals
+        root_intervals = self.candidate_root_intervals
         positions = np.array([0.5 * (x_left + x_right) for x_left, x_right in root_intervals])
         for i, root in zip(self._analyzed_interval_indices, self.roots):
             positions[i] = root.x

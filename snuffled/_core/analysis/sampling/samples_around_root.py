@@ -19,11 +19,13 @@ class SamplesAroundRoot:
     halves its interval in every iteration passes through each halving once.
 
     A side is sampled once in each halving, up to the interval edge or halfway to the next sign change of the sample
-    grid. It ends earlier if a sample shows another root before that point. A side has either no samples, or at least 2
-    in consecutive halvings from halving 0 on.
+    grid, whichever is nearer. The side ends earlier if a sample has the wrong sign: another sign than f has right next
+    to the root on that side. Another root then lies between the root and that sample.
+
+    A side has either no samples, or at least 2 in consecutive halvings from halving 0 on.
 
     Each array marked "per side" below has 2 rows: row 0 is the left side of the root, and row 1 is the right side. A
-    row has 1 value per halving, except in `wrong_sign_distances`, where it is a single value.
+    row has 1 value per halving, except in `wrong_sign_sample_distances`, where a row has 1 value in total.
     """
 
     # LOG2_OF_ZERO stands for log2(|f|) where f is exactly 0. It lies below the log2 of the smallest positive float,
@@ -35,7 +37,7 @@ class SamplesAroundRoot:
     log2_abs_fx: np.ndarray  # per side: log2(|f|) at each distance; LOG2_OF_ZERO where f is 0 or there is no sample
     is_sampled: np.ndarray  # per side: True where the halving has a sample
     is_start_in_interval: np.ndarray  # per side: True where the halving starts before the interval edge
-    wrong_sign_distances: np.ndarray  # per side: distance to the first sample past another root; inf without one
+    wrong_sign_sample_distances: np.ndarray  # per side: distance to the first sample with the wrong sign, or inf
 
     # --------------------------------------------------------------------------
     #  Helpers
@@ -44,26 +46,24 @@ class SamplesAroundRoot:
     def _sample_side(
         cls, root: Root, function_sampler: FunctionSampler, *, side: int, distances: list[float], max_distance: float
     ) -> tuple[list[float], float]:
-        """Sample 1 side of the root, and return log2(|f|) at each distance on that side, and the wrong-sign distance.
+        """Return log2(|f|) at each distance on 1 side of the root, and the distance to a sample with the wrong sign.
 
-        A sample has the wrong sign if its sign differs from that of f right next to the root on that side. Such a
-        sample shows that another root lies between the root and the sample. The side then ends halfway to the sample,
-        and the distance to the sample is the wrong-sign distance. Without such a sample, the side ends at
-        `max_distance`, and the wrong-sign distance is inf.
+        - With such a sample, the side ends halfway to it.
+        - Without such a sample, the side ends at `max_distance`, and the returned distance is inf.
 
         A side with only 1 sample counts as a side without samples, because 1 sample doesn't show how |f| grows with the
-        distance. Its wrong-sign distance still counts.
+        distance. The distance to its sample with the wrong sign is still returned.
 
         Args:
             root: The root at distance 0.
             function_sampler: Evaluates the function, and holds the edges of the interval that the samples stay in.
             side: -1 for the left side of the root, +1 for the right side.
             distances: The distances to sample at, in increasing order.
-            max_distance: The largest distance to sample at.
+            max_distance: The distance from the root to the end of this side, unless a sample has the wrong sign.
         """
         fx_sign = side * root.deriv_sign  # the sign of f on this side, up to the next root
         log2_abs_fx = []
-        wrong_sign_distance = math.inf
+        wrong_sign_sample_distance = math.inf
         for distance in distances:
             if distance > max_distance:
                 break
@@ -71,7 +71,7 @@ class SamplesAroundRoot:
             x = min(max(root.x + side * distance, function_sampler.x_min), function_sampler.x_max)
             fx = function_sampler.f(x)
             if fx * fx_sign < 0:
-                wrong_sign_distance = distance
+                wrong_sign_sample_distance = distance
                 n_kept = sum(d <= 0.5 * distance for d in distances)
                 log2_abs_fx = log2_abs_fx[:n_kept]
                 break
@@ -82,9 +82,9 @@ class SamplesAroundRoot:
                 log2_abs_fx.append(math.log2(abs(fx)))
 
         if len(log2_abs_fx) >= 2:
-            return log2_abs_fx, wrong_sign_distance
+            return log2_abs_fx, wrong_sign_sample_distance
         else:
-            return [], wrong_sign_distance
+            return [], wrong_sign_sample_distance
 
     # --------------------------------------------------------------------------
     #  Factory methods
@@ -119,10 +119,10 @@ class SamplesAroundRoot:
         # --- samples ----------------------------
         log2_abs_fx = np.full((2, len(halvings)), cls.LOG2_OF_ZERO)
         is_sampled = np.zeros((2, len(halvings)), dtype=bool)
-        wrong_sign_distances = np.full(2, np.inf)
-        max_distances = np.minimum(0.5 * function_sampler.compute_sign_change_distances(root), edge_distances)
+        wrong_sign_sample_distances = np.full(2, np.inf)
+        max_distances = np.minimum(0.5 * function_sampler.compute_nearest_sign_change_distances(root), edge_distances)
         for row, side in [(0, -1), (1, +1)]:
-            side_log2_abs_fx, wrong_sign_distances[row] = cls._sample_side(
+            side_log2_abs_fx, wrong_sign_sample_distances[row] = cls._sample_side(
                 root, function_sampler, side=side, distances=distances, max_distance=float(max_distances[row])
             )
             log2_abs_fx[row, : len(side_log2_abs_fx)] = side_log2_abs_fx
@@ -134,5 +134,5 @@ class SamplesAroundRoot:
             log2_abs_fx=log2_abs_fx,
             is_sampled=is_sampled,
             is_start_in_interval=halvings < log2_edge_distances_in_dx[:, np.newaxis],
-            wrong_sign_distances=wrong_sign_distances,
+            wrong_sign_sample_distances=wrong_sign_sample_distances,
         )

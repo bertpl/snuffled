@@ -54,9 +54,10 @@ class Snuffler:
         rng_seed = RngSeed(operator.index(seed))
         function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots, rel_tol_scale)
         self.function_sampler = function_sampler
+        # both analysers share 1 sampler, so that the function is sampled around the roots only once
         root_surroundings_sampler = RootSurroundingsSampler(function_sampler, rng_seed)
-        self._function_analyser = FunctionAnalyser(function_sampler, root_surroundings_sampler)
-        self._roots_analyser = RootsAnalyser(function_sampler, root_surroundings_sampler)
+        self._function_analyser = FunctionAnalyser(root_surroundings_sampler)
+        self._roots_analyser = RootsAnalyser(root_surroundings_sampler)
         self._diagnostics_analyser = DiagnosticAnalyser(function_sampler)
 
     # --------------------------------------------------------------------------
@@ -81,6 +82,7 @@ class Snuffler:
         finding, so the 2 flags miss a NaN or +-inf at a point that only the other analyses of `extract_all()`
         would sample.
         """
-        # the NaN and inf flags cover every sample taken so far, so the function is sampled first
-        self.function_sampler.sample_grid_and_find_roots()
+        # the NaN and inf flags cover every sample taken so far, so the function is sampled first: finding the roots
+        # also evaluates the sample grid
+        _ = self.function_sampler.roots
         return self._diagnostics_analyser.extract_all()

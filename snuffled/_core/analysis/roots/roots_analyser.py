@@ -3,21 +3,21 @@ from functools import cached_property
 import numpy as np
 
 from snuffled._core.analysis.extraction import PropertyExtractor
-from snuffled._core.analysis.sampling import FunctionSampler, RootSurroundingsSampler
+from snuffled._core.analysis.sampling import RootSurroundingsSampler
 from snuffled._core.models import RootProperty, SnuffledRootProperties
 
 from .single_root_analyser import SingleRootAnalyser
 
 
 class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
-    """`RootsAnalyser` averages each root property over the roots of the function sampler and the sampling passes."""
+    """`RootsAnalyser` averages each root property over the roots, and over the passes of `RootSurroundingsSampler`."""
 
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, function_sampler: FunctionSampler, root_surroundings_sampler: RootSurroundingsSampler) -> None:
-        """Set up the analysis; `root_surroundings_sampler` must sample around the roots of `function_sampler`."""
-        super().__init__(function_sampler)
+    def __init__(self, root_surroundings_sampler: RootSurroundingsSampler) -> None:
+        """Set up the analysis of the function that `root_surroundings_sampler` samples."""
+        super().__init__(root_surroundings_sampler.function_sampler)
         self._root_surroundings_sampler = root_surroundings_sampler
 
     # --------------------------------------------------------------------------
