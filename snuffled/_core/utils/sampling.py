@@ -1,7 +1,7 @@
 import numba
 import numpy as np
 
-from .rng import rand_float64, shuffle_in_place
+from .rng import shuffle_in_place
 
 
 # ==================================================================================================
@@ -138,29 +138,3 @@ def fit_fixed_sum_exponential_intervals(n: int, tgt_sum: float, dx_min: float) -
             c_max = c_mid
 
     return c_mid
-
-
-# ==================================================================================================
-#  Pseudo-uniform sampling
-# ==================================================================================================
-@numba.njit
-def pseudo_uniform_samples(x_min: float, x_max: float, n: int, rng_state: np.ndarray) -> np.ndarray:
-    """Return n random numbers in [x_min, x_max), one per uniform sub-interval of width (x_max-x_min)/n.
-
-    Within each sub-interval, one value is drawn uniformly from `rng_state`, which advances in place.
-    """
-    # take care of corner cases
-    if n < 0:
-        raise ValueError("n should be >= 0")
-    if n == 0:
-        return np.zeros(shape=(0,), dtype=np.float64)
-
-    # prep
-    interval_width = (x_max - x_min) / n
-    interval_lefts = np.linspace(x_min, x_max - interval_width, n)  # left edges of each sub-interval
-
-    # return
-    rand_values = np.empty(n)
-    for i in range(n):
-        rand_values[i] = rand_float64(rng_state)
-    return interval_lefts + interval_width * rand_values
