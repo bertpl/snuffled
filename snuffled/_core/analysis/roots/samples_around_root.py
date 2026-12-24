@@ -85,12 +85,15 @@ class SamplesAroundRoot:
     #  Factory methods
     # --------------------------------------------------------------------------
     @classmethod
-    def from_root(cls, root: Root, function_sampler: FunctionSampler, rng_seed: RngSeed) -> Self:
+    def from_root(cls, root: Root, function_sampler: FunctionSampler, rng_seed: RngSeed, *, i_pass: int = 0) -> Self:
         """Sample the function around `root`, and return the samples.
 
         This method evaluates the function up to twice per halving, once on each side. Each sample lies at a random
         place within its halving, so that a pattern that repeats in every halving is not always sampled at the same
         place. `root` must be one of the roots of `function_sampler`.
+
+        A caller can sample the same root several times; each time is a sampling pass, and `i_pass` is its index. With
+        the same `rng_seed`, each index places the samples at different random places within their halvings.
         """
         # --- halvings ---------------------------
         dx = function_sampler.dx
@@ -104,7 +107,7 @@ class SamplesAroundRoot:
         # a root's seed depends on the root's own x, so the seed does not change when other roots are added to or
         # dropped from the analysis
         root_seed = rng_seed.get_derived_seed("root", root.x)
-        rng_state = root_seed.get_derived_seed("samples_around_root").new_rng_state()
+        rng_state = root_seed.get_derived_seed("samples_around_root", i_pass).new_rng_state()
         log2_distances_in_dx = halvings + np.array([rand_float64(rng_state) for _ in halvings])
         distances = (dx * np.exp2(log2_distances_in_dx)).tolist()
 

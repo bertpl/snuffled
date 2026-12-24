@@ -28,6 +28,13 @@ snuffled looks for a root wherever f changes sign between 2 neighboring samples 
 
 Each root is sampled **once per halving on each side**, at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 
+Sampling a root once per halving on each side is 1 **pass**. snuffled makes 1 or more passes per root, each at other random places, and averages the scores of all passes. More passes make a score vary less with the `seed` argument of `Snuffler`, which determines the random places, but don't change what the score measures.
+
+The number of passes follows from the `n_fun_samples` argument of `Snuffler`, which is the number of samples across the whole interval. Each root gets `n_fun_samples / (500 * number of roots)` passes, rounded up to a whole number. With `n_fun_samples=10_000`:
+
+- **a single root** gets 20 passes;
+- **with 20 or more roots**, each root gets 1 pass.
+
 A side ends at the first of:
 
 - the interval edge;
@@ -101,13 +108,13 @@ These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`, at the
 | `x`, but 0 for `abs(x) < 1e-3` | 0.00 | 0.70 | 0.00 | 0.00 | 0.00 |
 | `x**(1/3)` | 0.00 | 0.00 | 0.67 | 0.00 | 0.00 |
 | `sign(x)` | 0.00 | 0.00 | 0.00 | 0.50 | 0.00 |
-| `x + 1e-6 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.07 | 0.00 |
+| `x + 1e-6 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.06 | 0.00 |
 | `x + 1e-3 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.23 | 0.00 |
-| `tanh(1e6 * x)` | 0.02 | 0.00 | 0.07 | 0.30 | 0.00 |
+| `tanh(1e6 * x)` | 0.02 | 0.00 | 0.06 | 0.30 | 0.00 |
 | `1/x` | 0.00 | 0.00 | 0.00 | 0.67 | 0.00 |
 | `x` for `x < 0`, `10 * x` for `x >= 0` | 0.00 | 0.00 | 0.00 | 0.00 | 0.29 |
 | `x` for `x < 0`, `x**3` for `x >= 0` | 0.00 | 0.33 | 0.00 | 0.00 | 0.71 |
-| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.49 | 0.08 | 0.13 | 0.01 | 0.00 |
+| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.49 | 0.08 | 0.14 | 0.01 | 0.00 |
 
 Averaging over all scales lowers a score when only some halvings show the property:
 
