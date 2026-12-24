@@ -4,9 +4,9 @@ from functools import cached_property
 import numpy as np
 
 from snuffled._core.analysis.extraction import PropertyExtractor
-from snuffled._core.analysis.sampling import FunctionSampler
+from snuffled._core.analysis.sampling import FunctionSampler, RootSurroundingsSampler, SamplesAroundRoot
 from snuffled._core.models import FunctionProperty, SnuffledFunctionProperties
-from snuffled._core.utils.statistics import estimate_sign_flip_frequency
+from snuffled._core.models.root_analysis import Root
 
 from .helpers_discontinuous import discontinuity_score
 from .helpers_non_monotonic import non_monotonicity_score
@@ -16,15 +16,16 @@ from .helpers_nonlinear import nonlinearity_score
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     """Extract the function properties of a sampled function.
 
-    The discontinuity score starts from the points at which `function_sampler` has already evaluated the function,
-    so the caller evaluates the sample grid before extracting `DISCONTINUOUS`: without any samples, the score is 0.0.
+    A property has the same value whichever properties or other analyses were extracted before it.
     """
 
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, function_sampler: FunctionSampler) -> None:
+    def __init__(self, function_sampler: FunctionSampler, root_surroundings_sampler: RootSurroundingsSampler) -> None:
+        """Set up the analysis; `root_surroundings_sampler` must sample around the roots of `function_sampler`."""
         super().__init__(function_sampler)
+        self._root_surroundings_sampler = root_surroundings_sampler
 
     # --------------------------------------------------------------------------
     #  Main Implementation
@@ -59,41 +60,30 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         )
 
     def _extract_many_zeroes(self) -> float:
-        """Score whether the function suffers from a large number of zeroes.
+        """Return how much smaller than the whole interval the interval owned by a root is.
 
-        The MANY_ZEROES score is calibrated on a log scale as follows:
+        The interval owned by a root holds the points that are closer to that root than to any other sign change of f.
+        The score is the share of the halvings from the width of the whole interval down to dx that lie outside the
+        interval owned by the root, averaged over the analyzed roots and the sampling passes.
 
-            estimated # of zeroes            score
-
-                1                             0.0
-                (x_max-x_min)/dx              1.0
-
-        We estimate the # of zeroes by using the 'estimate_sign_flip_frequency' stats method.
-
-        :return: (float) score in [0,1]
+        The score is exactly 0 if the sample grid shows at most 1 sign change. Otherwise, rounding noise around a single
+        root could look like many roots.
         """
-        # Estimate 'zero frequency' lambda = # of zeroes estimated to occur in a unit interval
+        root_intervals, _ = self.function_sampler.candidate_root_intervals
+        if len(root_intervals) <= 1:
+            return 0.0
 
-        #  STEP 1: build list of observations (w, p) with w the interval width and p indicating if we have a sign flip
-        root_intervals, non_root_intervals = self.function_sampler.candidate_root_intervals
-        observations = [(x_right - x_left, 1.0) for x_left, x_right in root_intervals]
-        observations += [(x_right - x_left, 0.0) for x_left, x_right in non_root_intervals]
-        w_values = np.array([w for w, p in observations])
-        p_values = np.array([p for w, p in observations])
-
-        #  STEP 2: estimate lambda
-        # note that we use a factor of 1.1 in lambda_min to ensure we only give score>0.0 if we see some convincing
-        # evidence for multiple zeroes.
-        lambda_min = 1.1 / (self.function_sampler.x_max - self.function_sampler.x_min)
-        lambda_max = 1 / self.function_sampler.dx
-        zeroes_lambda = estimate_sign_flip_frequency(w_values, p_values, lambda_min, lambda_max)
-
-        #  STEP 3: convert to score in [0,1]
-        score = (math.log2(zeroes_lambda) - math.log2(lambda_min)) / (math.log2(lambda_max) - math.log2(lambda_min))
-        score = min(max(score, 0.0), 1.0)
-
-        # done
-        return float(score)
+        owned_widths = [
+            self._compute_width_owned_by_root(root, samples)
+            for root, samples_per_pass in zip(
+                self.function_sampler.roots, self._root_surroundings_sampler.samples_per_root_and_pass, strict=True
+            )
+            for samples in samples_per_pass
+        ]
+        dx = self.function_sampler.dx
+        interval_width = self.function_sampler.x_max - self.function_sampler.x_min
+        n_halvings_outside = np.log2(interval_width / np.maximum(owned_widths, dx))
+        return min(float(np.mean(n_halvings_outside)) / math.log2(interval_width / dx), 1.0)
 
     def _extract_non_monotonic(self) -> float:
         return non_monotonicity_score(
@@ -107,15 +97,26 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
 
     @cached_property
     def _discontinuity_score(self) -> float:
-        """Return the discontinuity score, computed from every sample taken so far and extra samples near the jumps.
+        """Return the discontinuity score, computed from the samples of the grid, the root search and extra samples.
 
-        Evaluate the function on the sample grid before using this property: without any samples, the score is 0.0
-        for every function.
-
-        The score is cached, because its computation adds samples to the function cache. A second computation would
-        start from those added samples too, and give another value.
+        The samples of the root search are needed to recognize a small jump across 0, because the grid alone is too
+        coarse to show it. The samples around the roots are left out: they would change the score of a function that
+        varies at every scale, such as noise, by an amount that depends on which roots are analyzed.
         """
         return discontinuity_score(
             function_sampler=self.function_sampler,
             n_samples=self.function_sampler.n_fun_samples,
         )
+
+    def _compute_width_owned_by_root(self, root: Root, samples: SamplesAroundRoot) -> float:
+        """Return the width of the interval owned by `root`, which `_extract_many_zeroes` defines.
+
+        On each side, the interval ends halfway to the nearest other sign change, or at the edge of the whole interval.
+        The sample grid alone can't resolve more than about 1,000 roots, so a sample around the root can show a nearer
+        sign change.
+        """
+        sign_change_distances = np.minimum(
+            self.function_sampler.compute_sign_change_distances(root), samples.wrong_sign_distances
+        )
+        edge_distances = [root.x - self.function_sampler.x_min, self.function_sampler.x_max - root.x]
+        return float(np.sum(np.minimum(0.5 * sign_change_distances, edge_distances)))

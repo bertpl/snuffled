@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.roots import RootsAnalyser
 from snuffled._core.models import RootProperty, SnuffledRootProperties
 from snuffled._core.utils.rng_seed import RngSeed
+from tests.analysis.helpers import new_roots_analyser
 
 
 # ==================================================================================================
@@ -44,7 +44,7 @@ def _extract_root_props(
     sampler = FunctionSampler(
         n_fun_samples=1000, n_roots=100, fun=fun, x_min=x_min, x_max=x_max, dx=dx, rng_seed=RngSeed(seed)
     )
-    return RootsAnalyser(sampler, rng_seed=RngSeed(seed)).extract_all()
+    return new_roots_analyser(sampler, seed=seed).extract_all()
 
 
 # ==================================================================================================

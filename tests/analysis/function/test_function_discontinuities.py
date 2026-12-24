@@ -5,7 +5,6 @@ import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.function import FunctionAnalyser
 from snuffled._core.analysis.function.helpers_discontinuous import (
     compute_discontinuity_score_from_intervals,
     merge_samples,
@@ -13,6 +12,8 @@ from snuffled._core.analysis.function.helpers_discontinuous import (
 )
 from snuffled._core.models import FunctionProperty
 from snuffled._core.utils.rng_seed import RngSeed
+from tests.analysis.helpers import new_function_analyser, new_roots_analyser
+from tests.helpers import noise_from_float
 
 
 # ==================================================================================================
@@ -68,16 +69,34 @@ def test_function_analyser_discontinuity(fun: Callable[[float], float], min_scor
         n_fun_samples=1000,
         rel_tol_scale=10.0,
     )
-    analyser = FunctionAnalyser(sampler)
-
-    # seed function cache
-    _ = sampler.fx_values
+    analyser = new_function_analyser(sampler)
 
     # --- act --------------------------
     discontinuity_score = analyser.extract_property(FunctionProperty.DISCONTINUOUS)
 
     # --- assert -----------------------
     assert min_score <= discontinuity_score <= max_score
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_function_analyser_discontinuity_does_not_depend_on_root_analysis(seed: int):
+    """The discontinuity score of noise is the same whether the root analysis runs before or after it."""
+    # --- arrange ----------------------
+    # noise varies at every scale, so its score would change with the samples that the root analysis takes
+    sampler_1, sampler_2 = [
+        FunctionSampler(
+            noise_from_float, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(seed), n_fun_samples=100, n_roots=10
+        )
+        for _ in range(2)
+    ]
+
+    # --- act --------------------------
+    score_before = new_function_analyser(sampler_1).extract_property(FunctionProperty.DISCONTINUOUS)
+    _ = new_roots_analyser(sampler_2).extract_all()
+    score_after = new_function_analyser(sampler_2).extract_property(FunctionProperty.DISCONTINUOUS)
+
+    # --- assert -----------------------
+    assert score_after == score_before
 
 
 # ==================================================================================================

@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.function import FunctionAnalyser
 from snuffled._core.models import FunctionProperty
 from snuffled._core.utils.rng_seed import RngSeed
+from tests.analysis.helpers import new_function_analyser
 
 
 def _new_function_sampler(fun: Callable[[float], float]) -> FunctionSampler:
@@ -64,7 +64,7 @@ def f_exp_with_zero_region(x: float) -> float:
 def test_function_analyser_nonlinear(fun: Callable[[float], float], expected_score: float):
     """The score matches its known value, also if f is exactly 0 at some samples or interval ends."""
     # --- act --------------------------
-    score = FunctionAnalyser(_new_function_sampler(fun)).extract_property(FunctionProperty.NONLINEAR)
+    score = new_function_analyser(_new_function_sampler(fun)).extract_property(FunctionProperty.NONLINEAR)
 
     # --- assert -----------------------
     assert score == pytest.approx(expected_score, abs=0.01)
@@ -82,8 +82,8 @@ def test_function_analyser_nonlinear_unchanged_by_scaling(scale: float):
     scaled_function_sampler = _new_function_sampler(lambda x: scale * f_exp(x))
 
     # --- act --------------------------
-    score = FunctionAnalyser(function_sampler).extract_property(FunctionProperty.NONLINEAR)
-    score_of_scaled_f = FunctionAnalyser(scaled_function_sampler).extract_property(FunctionProperty.NONLINEAR)
+    score = new_function_analyser(function_sampler).extract_property(FunctionProperty.NONLINEAR)
+    score_of_scaled_f = new_function_analyser(scaled_function_sampler).extract_property(FunctionProperty.NONLINEAR)
 
     # --- assert -----------------------
     assert score_of_scaled_f == pytest.approx(score, rel=1e-12)
@@ -98,8 +98,8 @@ def test_function_analyser_nonlinear_unchanged_by_mirroring():
     mirrored_function_sampler.x_values = np.flip(-function_sampler.x_values).copy()
 
     # --- act --------------------------
-    score = FunctionAnalyser(function_sampler).extract_property(FunctionProperty.NONLINEAR)
-    score_of_mirrored_f = FunctionAnalyser(mirrored_function_sampler).extract_property(FunctionProperty.NONLINEAR)
+    score = new_function_analyser(function_sampler).extract_property(FunctionProperty.NONLINEAR)
+    score_of_mirrored_f = new_function_analyser(mirrored_function_sampler).extract_property(FunctionProperty.NONLINEAR)
 
     # --- assert -----------------------
     assert score_of_mirrored_f == pytest.approx(score, rel=1e-9)

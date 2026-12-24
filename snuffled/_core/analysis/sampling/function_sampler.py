@@ -283,8 +283,39 @@ class FunctionSampler:
     @cached_property
     def roots(self) -> list[Root]:
         """Return the root found in each of at most 'n_roots' root intervals; each root has deriv_sign != 0."""
+        roots, _ = self._root_search_result
+        return roots
+
+    @cached_property
+    def grid_and_root_search_samples(self) -> list[tuple[float, float]]:
+        """Each (x, f(x))-tuple is a sample of the sample grid or of the root search.
+
+        The samples that other analyses take are never included, whichever analyses have already run.
+        """
+        _, samples = self._root_search_result
+        return samples
+
+    def compute_sign_change_distances(self, root: Root) -> np.ndarray:
+        """Return the distances from `root` to the next sign change of the sample grid on its left and on its right.
+
+        A distance is inf if there is no other sign change on that side. `root` must be one of `roots`. For a root that
+        is not in `roots`, the distance could be that to the root's own sign change.
+        """
+        offsets = self._sign_change_positions - root.x
+        return np.array([np.min(distances[distances > 0], initial=np.inf) for distances in (-offsets, offsets)])
+
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
+    @cached_property
+    def _root_search_result(self) -> tuple[list[Root], list[tuple[float, float]]]:
+        """Search the roots, and return them with all (x, f(x)) samples taken by the end of the search.
+
+        Every analysis that samples the function elsewhere starts from the roots, so at the end of the search the
+        function cache holds only the samples of the grid and of the search itself.
+        """
         root_intervals, _ = self.candidate_root_intervals
-        return [
+        roots = [
             find_odd_root(
                 fun=self.f,
                 x_min=x_min,
@@ -293,33 +324,8 @@ class FunctionSampler:
             )
             for x_min, x_max in [root_intervals[i] for i in self._analyzed_interval_indices]
         ]
+        return roots, self.function_cache()
 
-    def compute_root_neighborhood(self, root: Root) -> tuple[float, float]:
-        """Return the range (x_left, x_right) of the x values closer to `root` than to any other sign change.
-
-        On each side, the range ends halfway to the next sign change of the sample grid, or at the interval edge if
-        there is none. `root` must be one of `roots`. For a root that is not in `roots`, the range would end
-        halfway to that root's own sign change.
-        """
-        positions = self._sign_change_positions
-        positions_left = positions[positions < root.x]
-        positions_right = positions[positions > root.x]
-
-        if len(positions_left) > 0:
-            x_left = 0.5 * (float(np.max(positions_left)) + root.x)
-        else:
-            x_left = self.x_min
-
-        if len(positions_right) > 0:
-            x_right = 0.5 * (float(np.min(positions_right)) + root.x)
-        else:
-            x_right = self.x_max
-
-        return x_left, x_right
-
-    # --------------------------------------------------------------------------
-    #  Helpers
-    # --------------------------------------------------------------------------
     @cached_property
     def _analyzed_interval_indices(self) -> list[int]:
         """Return the indices of the root intervals in which `roots` searches, in increasing order.

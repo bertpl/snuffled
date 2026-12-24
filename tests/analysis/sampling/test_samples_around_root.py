@@ -102,6 +102,25 @@ def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
     first_wrong_distance = np.min(distances[distances > width])
     assert np.array_equal(samples.is_sampled[1], distances <= 0.5 * first_wrong_distance)
     assert np.sum(samples.is_sampled[0]) >= 29
+    assert samples.wrong_sign_distances.tolist() == [math.inf, first_wrong_distance]
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_samples_around_root_reports_wrong_sign_of_dropped_side(seed: int):
+    """The distance to a sample with the wrong sign is reported, also if the side has too few samples to be kept."""
+    # --- arrange ----------------------
+    # f is negative from dx to 4 * dx, so the first sample on the right side has the wrong sign
+    function_sampler = _new_function_sampler(lambda x: -1.0 if _DX < x < 4 * _DX else x)
+    root = find_odd_root(function_sampler.f, x_min=-0.5 * _DX, x_max=0.4 * _DX, dx_min=1e-30)
+    function_sampler.roots = [root]  # without this, bisection can find another of the 3 roots
+
+    # --- act --------------------------
+    samples = SamplesAroundRoot.from_root(root, function_sampler, RngSeed(seed))
+
+    # --- assert -----------------------
+    first_distance = _DX * np.exp2(samples.log2_distances_in_dx[0])
+    assert not np.any(samples.is_sampled[1])
+    assert samples.wrong_sign_distances.tolist() == [math.inf, first_distance]
 
 
 @pytest.mark.parametrize("seed", range(5))

@@ -68,7 +68,7 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
         accurately in isolation.
 
         Overall flow
-          1) start with x_i, fx_i values     (every sample taken so far, by any analysis)
+          1) start with x_i, fx_i values     (the samples of the grid and of the root search)
           2) iterate until stopping criterion is reached (max iters, max f evals, ...) ...
               a) select k intervals with largest dfx_i and dx_i > dx_min as candidates to be further investigated
               b) for the midpoints of the selected intervals, compute additional samples f(x_j) and add those to
@@ -97,8 +97,8 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
 
     # --- iterative sampling ---------------------
     # The samples stay sorted by x across iterations: each iteration merges its new samples into them, so the
-    # function cache is sorted only once.
-    samples = sorted(function_sampler.function_cache())
+    # initial samples are sorted only once.
+    samples = sorted(function_sampler.grid_and_root_search_samples)
     x_values = np.array([x for x, fx in samples], dtype=np.float64)
     fx_values = np.array([fx for x, fx in samples], dtype=np.float64)
     for i in range(n_iters):

@@ -298,22 +298,39 @@ def test_function_sampler_roots(fun: Callable[[float], float], n_roots: int):
         assert np.sign(fx_min) * np.sign(fx_max) == -1
 
 
+def test_function_sampler_grid_and_root_search_samples():
+    """The samples of the grid and the root search are recorded, and don't include samples that are taken later."""
+    # --- arrange ----------------------
+    sampler = FunctionSampler(
+        f_roots_linear, x_min=-1, x_max=1, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100
+    )
+    _ = sampler.roots
+    samples_after_root_search = sampler.function_cache()
+
+    # --- act --------------------------
+    _ = sampler.f(0.123456)
+    samples = sampler.grid_and_root_search_samples
+
+    # --- assert -----------------------
+    assert samples == samples_after_root_search
+    assert set(samples) > set(zip(sampler.x_values, sampler.fx_values))
+
+
 # ==================================================================================================
-#  FunctionSampler - Root neighborhoods
+#  FunctionSampler - Distances to other sign changes
 # ==================================================================================================
 @pytest.mark.parametrize(
-    "root_positions, expected_neighborhoods",
+    "root_positions, expected_distances",
     [
-        ([0.1], [(-1.0, 1.0)]),
-        ([-0.4, 0.2, 0.6], [(-1.0, -0.1), (-0.1, 0.4), (0.4, 1.0)]),
-        ([0.2, 0.2 + 1e-7], [(-1.0, 0.2 + 5e-8), (0.2 + 5e-8, 1.0)]),  # these 2 roots are very close together
-        ([-1.0 + 1e-9], [(-1.0, 1.0)]),  # near an edge
+        ([0.1], [(math.inf, math.inf)]),
+        ([-0.4, 0.2, 0.6], [(math.inf, 0.6), (0.6, 0.4), (0.4, math.inf)]),
+        ([0.2, 0.2 + 1e-7], [(math.inf, 1e-7), (1e-7, math.inf)]),  # these 2 roots are very close together
     ],
 )
-def test_function_sampler_compute_root_neighborhood(
-    root_positions: list[float], expected_neighborhoods: list[tuple[float, float]]
+def test_function_sampler_compute_sign_change_distances(
+    root_positions: list[float], expected_distances: list[tuple[float, float]]
 ):
-    """The neighborhood of a root ends halfway to the next root on each side, or at the interval edge."""
+    """The distances run from a root to the next root on each side, and are inf if there is none."""
     # --- arrange ----------------------
     sampler = FunctionSampler(
         lambda x: math.prod(x - r for r in root_positions),
@@ -328,14 +345,14 @@ def test_function_sampler_compute_root_neighborhood(
     sampler.x_values = np.unique([*sampler.x_values, *[r + 5e-8 for r in root_positions]])
 
     # --- act --------------------------
-    neighborhoods = [sampler.compute_root_neighborhood(root) for root in sampler.roots]
+    distances = [sampler.compute_sign_change_distances(root) for root in sampler.roots]
 
     # --- assert -----------------------
-    assert np.array(neighborhoods) == pytest.approx(np.array(expected_neighborhoods), abs=1e-12)
+    assert np.array(distances) == pytest.approx(np.array(expected_distances), abs=1e-12)
 
 
-def test_function_sampler_compute_root_neighborhood_uses_all_sign_changes():
-    """The neighborhood of a root also ends halfway to a sign change in which no root was searched."""
+def test_function_sampler_compute_sign_change_distances_uses_all_sign_changes():
+    """The distances also count a sign change in which no root was searched."""
     # --- arrange ----------------------
     # there are 32 roots, 1/16 apart, of which only 10 are analyzed
     sampler = FunctionSampler(
@@ -350,10 +367,8 @@ def test_function_sampler_compute_root_neighborhood_uses_all_sign_changes():
     inner_roots = [root for root in sampler.roots if abs(root.x) < 0.9]
 
     # --- act --------------------------
-    neighborhoods = [sampler.compute_root_neighborhood(root) for root in inner_roots]
+    distances = [sampler.compute_sign_change_distances(root) for root in inner_roots]
 
     # --- assert -----------------------
     assert len(sampler.candidate_root_intervals[0]) > len(sampler.roots) == 10
-    for root, (x_left, x_right) in zip(inner_roots, neighborhoods, strict=True):
-        assert root.x - x_left == pytest.approx(1 / 32, abs=5e-3)
-        assert x_right - root.x == pytest.approx(1 / 32, abs=5e-3)
+    assert np.array(distances) == pytest.approx(np.full((len(inner_roots), 2), 1 / 16), abs=1e-2)

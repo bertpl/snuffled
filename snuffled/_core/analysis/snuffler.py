@@ -8,7 +8,7 @@ from snuffled._core.utils.rng_seed import RngSeed
 from .diagnostic import DiagnosticAnalyser
 from .function import FunctionAnalyser
 from .roots import RootsAnalyser
-from .sampling import FunctionSampler
+from .sampling import FunctionSampler, RootSurroundingsSampler
 
 
 class Snuffler:
@@ -54,8 +54,9 @@ class Snuffler:
         rng_seed = RngSeed(operator.index(seed))
         function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots, rel_tol_scale)
         self.function_sampler = function_sampler
-        self._function_analyser = FunctionAnalyser(function_sampler)
-        self._roots_analyser = RootsAnalyser(function_sampler, rng_seed)
+        root_surroundings_sampler = RootSurroundingsSampler(function_sampler, rng_seed)
+        self._function_analyser = FunctionAnalyser(function_sampler, root_surroundings_sampler)
+        self._roots_analyser = RootsAnalyser(function_sampler, root_surroundings_sampler)
         self._diagnostics_analyser = DiagnosticAnalyser(function_sampler)
 
     # --------------------------------------------------------------------------
@@ -63,16 +64,6 @@ class Snuffler:
     # --------------------------------------------------------------------------
     def extract_all(self) -> SnuffledProperties:
         """Extract every root property, function property and diagnostic."""
-        # The analyses read the sample grid and the roots. Where the function jumps across 0, root finding also samples
-        # the 2 neighboring floats between which the jump lies. The discontinuity score needs those 2 samples to
-        # recognize a small jump, because the grid alone is too coarse to show it.
-        self.function_sampler.sample_grid_and_find_roots()
-
-        # The function analysis runs before the root analysis, because it computes the discontinuity score from every
-        # sample taken so far.
-        #
-        # The samples of the root analysis would change that score for functions that vary at every scale, such
-        # as noise, by an amount that depends on which roots are analyzed.
         function_props = self._function_analyser.extract_all()
         root_props = self._roots_analyser.extract_all()
 
