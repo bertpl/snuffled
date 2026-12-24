@@ -32,8 +32,6 @@ class DiagnosticAnalyser(PropertyExtractor[SnuffledDiagnostics]):
                 return self._extract_max_zero_width()
             case Diagnostic.NO_ZEROS_DETECTED:
                 return self._extract_no_zeros_detected()
-            case Diagnostic.ALL_ROOTS_TOO_CLOSE_TO_EDGE:
-                return self._extract_all_roots_too_close_to_edge()
             case Diagnostic.NAN_VALUES_DETECTED:
                 return self._extract_nan_values_detected()
             case Diagnostic.INF_VALUES_DETECTED:
@@ -68,16 +66,6 @@ class DiagnosticAnalyser(PropertyExtractor[SnuffledDiagnostics]):
         root_intervals, _no_root_intervals = self.function_sampler.candidate_root_intervals
         if len(root_intervals) == 0:
             # no candidate intervals to find roots
-            return 1.0
-        else:
-            return 0.0
-
-    def _extract_all_roots_too_close_to_edge(self) -> float:
-        # 1.0 iff roots exist but every one is too close to an interval edge to analyze reliably
-        # (distinct from NO_ZEROS_DETECTED, which flags the genuinely rootless case).
-        has_roots = len(self.function_sampler.roots) > 0
-        has_analyzable = len(self.function_sampler.analyzable_roots) > 0
-        if has_roots and not has_analyzable:
             return 1.0
         else:
             return 0.0

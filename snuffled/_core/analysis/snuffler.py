@@ -2,7 +2,7 @@ import operator
 from collections.abc import Callable
 
 from snuffled._core.models import SnuffledDiagnostics, SnuffledProperties
-from snuffled._core.utils.constants import DEFAULT_N_FUN_SAMPLES, DEFAULT_N_ROOT_SAMPLES, DEFAULT_N_ROOTS
+from snuffled._core.utils.constants import DEFAULT_N_FUN_SAMPLES, DEFAULT_N_ROOTS
 from snuffled._core.utils.rng_seed import RngSeed
 
 from ._function_sampler import FunctionSampler
@@ -33,7 +33,6 @@ class Snuffler:
         seed: int,
         n_fun_samples: int = DEFAULT_N_FUN_SAMPLES,
         n_roots: int = DEFAULT_N_ROOTS,
-        n_root_samples: int = DEFAULT_N_ROOT_SAMPLES,
         rel_tol_scale: float = 10.0,
     ) -> None:
         """Set up the analysis of `fun` on [x_min, x_max].
@@ -43,8 +42,8 @@ class Snuffler:
 
         Raises:
             TypeError: If `seed` is not an integer, such as a Python `int` or a NumPy integer.
-            ValueError: If `seed` does not fit in an int64, if `n_fun_samples`, `n_roots` or `n_root_samples`
-                is below `MIN_USEFUL_N_SAMPLES`, or if `dx` is below
+            ValueError: If `seed` does not fit in an int64, if `n_fun_samples` or `n_roots` is below
+                `MIN_USEFUL_N_SAMPLES`, or if `dx` is below
                 `np.spacing(max(abs(x_min), abs(x_max), x_max - x_min))`, the spacing between adjacent
                 floats at the largest of |x_min|, |x_max| and the interval width.
         """
@@ -52,7 +51,7 @@ class Snuffler:
         function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots, rel_tol_scale)
         self.function_sampler = function_sampler
         self._function_analyser = FunctionAnalyser(function_sampler)
-        self._roots_analyser = RootsAnalyser(function_sampler, n_root_samples, rng_seed)
+        self._roots_analyser = RootsAnalyser(function_sampler, rng_seed)
         self._diagnostics_analyser = DiagnosticAnalyser(function_sampler)
 
     # --------------------------------------------------------------------------
@@ -65,11 +64,11 @@ class Snuffler:
         # recognize a small jump, because the grid alone is too coarse to show it.
         self.function_sampler.sample_grid_and_find_roots()
 
-        # The root analysis and the function analysis can run in either order. The function analysis computes the
-        # discontinuity score from every sample taken so far, but the samples that the root analysis adds around each
-        # root hardly change that score.
-        root_props = self._roots_analyser.extract_all()
+        # The function analysis runs before the root analysis, because it computes the discontinuity score from every
+        # sample taken so far. The samples that the root analysis adds would change that score for functions that move
+        # at every scale, such as noise, by an amount that depends on which roots are analyzed.
         function_props = self._function_analyser.extract_all()
+        root_props = self._roots_analyser.extract_all()
 
         # The diagnostics come last: the NaN and inf flags cover every sample taken so far, so every analysis that
         # takes samples has to run before the diagnostics.

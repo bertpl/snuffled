@@ -73,7 +73,7 @@ class SingleRootTwoSideAnalyser(PropertyExtractor[SnuffledRootProperties]):
 
     def extract_property(self, prop: str) -> float:
         match prop:
-            case RootProperty.ILL_BEHAVED:
+            case RootProperty.IRREGULAR:
                 return self._extract_ill_behaved()
             case RootProperty.DERIVATIVE_ZERO:
                 return self._extract_derivative_zero()

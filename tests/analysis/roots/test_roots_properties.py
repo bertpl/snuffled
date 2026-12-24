@@ -1,261 +1,251 @@
 import math
+from collections.abc import Callable
 
+import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.roots.roots_analyser import RootsAnalyser
-from snuffled._core.models import RootProperty
+from snuffled._core.analysis.roots import RootsAnalyser
+from snuffled._core.models import RootProperty, SnuffledRootProperties
 from snuffled._core.utils.rng_seed import RngSeed
 
 
 # ==================================================================================================
-#  Regular cases
+#  Test functions, each with a root at 0
 # ==================================================================================================
+def _power(p: float) -> Callable[[float], float]:
+    """Return the function sign(x) * |x|**p, which is 0 at 0 also for a negative p."""
+
+    def fun(x: float) -> float:
+        if x == 0.0:
+            return 0.0
+        else:
+            return math.copysign(abs(x) ** p, x)
+
+    return fun
+
+
+def _repeating_wave(x: float) -> float:
+    """Return a line multiplied by a wave that repeats each time that x grows by a factor 10."""
+    if x == 0.0:
+        return 0.0
+    else:
+        return x * (1 + 0.5 * math.sin(2 * math.pi * math.log10(abs(x))))
+
+
+# ==================================================================================================
+#  Helpers
+# ==================================================================================================
+def _extract_root_props(
+    fun: Callable[[float], float], *, seed: int = 0, dx: float = 1e-9, x_min: float = -1.0, x_max: float = 1.0
+) -> SnuffledRootProperties:
+    """Return the root properties of `fun` on [x_min, x_max]."""
+    sampler = FunctionSampler(
+        n_fun_samples=1000, n_roots=100, fun=fun, x_min=x_min, x_max=x_max, dx=dx, rng_seed=RngSeed(seed)
+    )
+    return RootsAnalyser(sampler, rng_seed=RngSeed(seed)).extract_all()
+
+
+# ==================================================================================================
+#  Known answers
+# ==================================================================================================
+@pytest.mark.parametrize("seed", [0, 1, 2])
 @pytest.mark.parametrize(
-    "c_neg, c_pos, e_neg, e_pos, offset_neg, offset_pos, expectations",
+    "fun, expected_nonzero_scores",
     [
+        # --- 1 property -----------------
+        (lambda x: x, {}),
+        (_power(1.5), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 1.5}),
+        (_power(2), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 2}),
+        (_power(9), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 9}),
+        (_power(1 / 2), {RootProperty.DERIVATIVE_INFINITE: 1 - 1 / 2}),
+        (_power(1 / 30), {RootProperty.DERIVATIVE_INFINITE: 1 - 1 / 30}),
+        (_power(1 / 1001), {RootProperty.DISCONTINUOUS: 0.5}),  # can't be told apart from a step
+        (lambda x: math.copysign(1.0, x), {RootProperty.DISCONTINUOUS: 0.5}),
+        (_power(-1), {RootProperty.DISCONTINUOUS: 1 - 1 / 3}),
+        (_power(-8), {RootProperty.DISCONTINUOUS: 1 - 1 / 10}),
+        # log2(1e8) = 26.6 is the difference in log2(|f|) between the sides
+        (lambda x: x if x < 0 else 1e8 * x, {RootProperty.ASYMMETRIC: 26.6 / (26.6 + 8)}),
+        # --- mixtures -------------------
+        # only the distances at which the jump or the cubic dominates count, so these scores depend on dx = 1e-9
         (
-            1.0,
-            1.0,
-            3.0,
-            3.0,
-            0.0,
-            0.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (1.00, 1.00),
-                RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
-                RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.00, 0.01),
-            },
+            lambda x: x + math.copysign(1e-6, x),
+            {RootProperty.DERIVATIVE_INFINITE: 0.20, RootProperty.DISCONTINUOUS: 0.06},
         ),
         (
-            1.0,
-            1.0,
-            math.sqrt(2),
-            math.sqrt(2),
-            0.0,
-            0.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.45, 0.55),
-                RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
-                RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.00, 0.01),
-            },
+            lambda x: x + math.copysign(1e-3, x),
+            {RootProperty.DERIVATIVE_INFINITE: 0.20, RootProperty.DISCONTINUOUS: 0.23},
         ),
-        (
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            0.0,
-            0.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
-                RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
-                RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.00, 0.01),
-            },
-        ),
-        (
-            1.0,
-            1.0,
-            1 / math.sqrt(2),
-            1 / math.sqrt(2),
-            0.0,
-            0.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
-                RootProperty.DERIVATIVE_INFINITE: (0.45, 0.55),
-                RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.00, 0.01),
-            },
-        ),
-        (
-            1.0,
-            1.0,
-            1 / 3,
-            1 / 3,
-            0.0,
-            0.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
-                RootProperty.DERIVATIVE_INFINITE: (1.00, 1.00),
-                RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.00, 0.01),
-            },
-        ),
-        (
-            0.5,
-            2.0,
-            1.0,
-            1.0,
-            0.0,
-            0.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
-                RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
-                RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.70, 0.80),
-            },
-        ),
-        (
-            1.0,
-            1.0,
-            1 / 3,
-            3.0,
-            0.0,
-            0.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.49, 0.51),
-                RootProperty.DERIVATIVE_INFINITE: (0.49, 0.51),
-                RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.99, 1.00),
-            },
-        ),
-        (
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            0.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
-                RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
-                RootProperty.DISCONTINUOUS: (0.49, 0.50),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.99, 1.00),
-            },
-        ),
-        (
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
-                RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
-                RootProperty.DISCONTINUOUS: (0.99, 1.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.00, 0.01),
-            },
-        ),
-        (
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            10.0,
-            {
-                RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
-                RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
-                RootProperty.DISCONTINUOUS: (0.99, 1.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
-                RootProperty.ASYMMETRIC: (0.89, 0.91),
-            },
-        ),
+        (lambda x: x**3 + 1e-12 * x, {RootProperty.DERIVATIVE_ZERO: 0.45}),
+        (lambda x: x if x < 0 else x**3, {RootProperty.DERIVATIVE_ZERO: 0.33, RootProperty.ASYMMETRIC: 0.71}),
+        # a continuous function scores as a step at all distances beyond the width of its steep part
+        (lambda x: math.tanh(1e6 * x), {RootProperty.DERIVATIVE_INFINITE: 0.06, RootProperty.DISCONTINUOUS: 0.30}),
     ],
 )
-@pytest.mark.parametrize("base_function", ["sin", "lin_quad", "exp"])
-def test_roots_analyser_properties(
-    base_function: str,
-    c_neg: float,
-    c_pos: float,
-    e_neg: float,
-    e_pos: float,
-    offset_neg: float,
-    offset_pos: float,
-    expectations: dict[RootProperty, tuple[float, float]],
+def test_root_properties_known_answers(
+    fun: Callable[[float], float], expected_nonzero_scores: dict[RootProperty, float], seed: int
 ):
-    """Test properties that are simply an average of left- and right-side root analysis"""
-
-    # --- arrange ----------------------
-    def fun(_x: float) -> float:
-        if base_function == "sin":
-            _tmp = math.sin(10 * _x + 0.01)
-        elif base_function == "lin_quad":
-            _tmp = (_x - 0.1) + 0.1 * _x * _x
-        else:
-            _tmp = math.exp(2 * _x) - 0.5
-
-        if _tmp >= 0:
-            _fx = c_pos * _tmp**e_pos
-        else:
-            _fx = -c_neg * abs(_tmp) ** e_neg
-
-        if _fx > 0:
-            _fx += offset_pos
-        elif _fx < 0:
-            _fx -= offset_neg
-        return _fx
-
-    dx = 1e-10
-    sampler = FunctionSampler(
-        n_fun_samples=1000, n_roots=100, fun=fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(42)
-    )
-
+    """Each score is close to the value that its definition gives, and close to 0 where the property is absent."""
     # --- act --------------------------
-    analyser = RootsAnalyser(sampler, n_root_samples=100, rng_seed=RngSeed(42))
+    props = _extract_root_props(lambda x: fun(x - 0.0123), seed=seed)
 
     # --- assert -----------------------
-    for root_prop, (min_value, max_value) in expectations.items():
-        assert min_value <= analyser.extract_property(root_prop) <= max_value, (
-            f"{root_prop} not in [{min_value},{max_value}]"
-        )
+    for prop in RootProperty:
+        assert props[prop] == pytest.approx(expected_nonzero_scores.get(prop, 0.0), abs=0.04), prop
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_root_properties_irregular(seed: int):
+    """A pattern that repeats at every scale scores on IRREGULAR more than on any other property."""
+    # --- act --------------------------
+    props = _extract_root_props(lambda x: _repeating_wave(x - 0.0123), seed=seed)
+
+    # --- assert -----------------------
+    assert 0.4 <= props[RootProperty.IRREGULAR] <= 0.6
+    assert all(props[prop] <= 0.25 for prop in RootProperty if prop != RootProperty.IRREGULAR)
+
+
+def test_root_properties_average_over_roots():
+    """Each score is the average over all roots, here of 1 flat root and 2 ordinary ones."""
+
+    # --- arrange ----------------------
+    def fun(x: float) -> float:
+        # each root has halvings beyond its neighborhood, which count as 0
+        return (x + 0.5) * x**3 * (x - 0.5)
+
+    # --- act --------------------------
+    props = _extract_root_props(fun)
+
+    # --- assert -----------------------
+    assert props[RootProperty.DERIVATIVE_ZERO] == pytest.approx((0 + 2 / 3 + 0) / 3, abs=0.04)
+
+
+# ==================================================================================================
+#  Symmetry
+# ==================================================================================================
+@pytest.mark.parametrize("fun", [_power(3), _power(0.4), lambda x: x + math.copysign(1e-6, x), _repeating_wave])
+@pytest.mark.parametrize("factor", [-1.0, 2.0**30, 2.0**-400, -(2.0**-900)])
+def test_root_properties_unchanged_by_factor(fun: Callable[[float], float], factor: float):
+    """Negating f, or multiplying it by a power of 2, leaves every root score the same."""
+    # --- act --------------------------
+    props = _extract_root_props(lambda x: fun(x - 0.0123))
+    props_scaled = _extract_root_props(lambda x: factor * fun(x - 0.0123))
+
+    # --- assert -----------------------
+    assert props_scaled.as_array() == pytest.approx(props.as_array(), abs=1e-9)
+
+
+@pytest.mark.parametrize("fun", [_power(3), _power(0.4), lambda x: x if x < 0 else 1e8 * x])
+def test_root_properties_unchanged_by_mirroring(fun: Callable[[float], float]):
+    """Mirroring f around 0 leaves every root score the same, apart from the random places of the samples."""
+    # --- act --------------------------
+    props = _extract_root_props(lambda x: fun(x - 0.0123))
+    props_mirrored = _extract_root_props(lambda x: fun(-x - 0.0123))
+
+    # --- assert -----------------------
+    assert props_mirrored.as_array() == pytest.approx(props.as_array(), abs=0.04)
 
 
 # ==================================================================================================
 #  Edge cases
 # ==================================================================================================
-def test_roots_analyser_no_roots():
-    # --- arrange ----------------------
-    def fun(_x: float) -> float:
-        return 1.0 + 0.1 * _x  # no roots in [-1,1]
-
-    dx = 1e-10
-    sampler = FunctionSampler(
-        n_fun_samples=1000, n_roots=100, fun=fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(42)
-    )
-
+@pytest.mark.parametrize(
+    "fun",
+    [
+        lambda x: 0.0 if abs(x) < 1e-3 else x,  # near the root
+        lambda x: 0.0 if abs(x) > 1e-3 and abs(x) < 0.999 else x,  # far from the root
+        lambda x: 0.0 if int(1e6 * abs(x)) % 3 == 0 else x,  # at many separate points
+        lambda x: 0.0 if abs(x) < 0.999 else x,  # nearly everywhere
+        lambda x: 0.0 if x < 0.5 and x > -0.999 else x,  # on 1 side only
+        lambda x: x * 1e-320,  # wherever the subnormal product rounds to 0
+    ],
+)
+@pytest.mark.parametrize("dx", [1e-3, 1e-6, 1e-15])
+def test_root_properties_function_with_zeros_in_range(fun: Callable[[float], float], dx: float):
+    """The scores of a function that is exactly 0 at many points are finite and lie in [0, 1]."""
     # --- act --------------------------
-    analyser = RootsAnalyser(sampler, n_root_samples=100, rng_seed=RngSeed(42))
-    all_props = analyser.extract_all()
+    props = _extract_root_props(fun, dx=dx)
 
     # --- assert -----------------------
-    for value in all_props.as_array():
-        assert value == 0.0
+    assert all(0.0 <= value <= 1.0 for value in props.as_array())
+
+
+def test_root_properties_no_roots():
+    """Without roots, every root score is 0."""
+    # --- act --------------------------
+    props = _extract_root_props(lambda x: 1.0 + 0.1 * x)
+
+    # --- assert -----------------------
+    assert np.all(np.array(props.as_array()) == 0.0)
 
 
 @pytest.mark.parametrize("seed", range(8))
-def test_roots_analyser_symmetric_stretch_of_zeros(seed: int):
+def test_root_properties_symmetric_stretch_of_zeros(seed: int):
     """The ASYMMETRIC score is near 0 for every seed if a symmetric function is 0 on a stretch around its root."""
 
     # --- arrange ----------------------
     dx = 1e-6
 
-    def fun(_x: float) -> float:
+    def fun(x: float) -> float:
         """Increase linearly with slope 1, except for a stretch of zeros centered at 0.3."""
-        if abs(_x - 0.3) <= 3 * dx:
+        if abs(x - 0.3) <= 3 * dx:
             return 0.0
         else:
-            return _x - 0.3 - math.copysign(3 * dx, _x - 0.3)
-
-    sampler = FunctionSampler(
-        n_fun_samples=1000, n_roots=100, fun=fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(seed)
-    )
+            return x - 0.3 - math.copysign(3 * dx, x - 0.3)
 
     # --- act --------------------------
-    analyser = RootsAnalyser(sampler, n_root_samples=100, rng_seed=RngSeed(seed))
+    props = _extract_root_props(fun, seed=seed, dx=dx)
 
     # --- assert -----------------------
-    assert analyser.extract_property(RootProperty.ASYMMETRIC) <= 0.01
+    # near the edges of the stretch, the sample on 1 side can be 0 while the other is not, which counts as 1 of the
+    # 20 halvings
+    assert props[RootProperty.ASYMMETRIC] <= 0.06
+
+
+# ==================================================================================================
+#  Roots near the interval edge
+# ==================================================================================================
+@pytest.mark.parametrize("edge_distance", [1e-3, 1e-6, 1e-8, 2e-10])
+@pytest.mark.parametrize("edge", ["left", "right"])
+@pytest.mark.parametrize(
+    "fun, prop",
+    [
+        (_power(9), RootProperty.DERIVATIVE_ZERO),
+        (_power(1 / 3), RootProperty.DERIVATIVE_INFINITE),
+        (lambda x: math.copysign(1.0, x), RootProperty.DISCONTINUOUS),
+    ],
+)
+def test_root_properties_same_near_interval_edge(
+    fun: Callable[[float], float], prop: RootProperty, edge: str, edge_distance: float
+):
+    """A root scores the same in the middle of the interval as near an edge, also at less than dx from the edge."""
+    # --- arrange ----------------------
+    if edge == "left":
+        interval = {"x_min": -edge_distance, "x_max": 1.0}
+    else:
+        interval = {"x_min": -1.0, "x_max": edge_distance}
+
+    # --- act --------------------------
+    props_middle = _extract_root_props(fun)
+    props_edge = _extract_root_props(fun, **interval)
+
+    # --- assert -----------------------
+    assert props_edge[prop] == pytest.approx(props_middle[prop], abs=0.05)
+
+
+def test_root_properties_asymmetry_fades_toward_interval_edge():
+    """The asymmetry counts only the halvings that lie inside the interval on both sides."""
+
+    # --- arrange ----------------------
+    def fun(x: float) -> float:
+        if x < 0:
+            return x
+        else:
+            return 1e8 * x
+
+    # --- act --------------------------
+    scores = [_extract_root_props(fun, x_min=-d)[RootProperty.ASYMMETRIC] for d in [1.0, 1e-3, 1e-6, 5e-10]]
+
+    # --- assert -----------------------
+    assert scores == sorted(scores, reverse=True)
+    assert scores[-1] == 0.0

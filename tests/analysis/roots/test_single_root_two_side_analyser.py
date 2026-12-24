@@ -23,7 +23,7 @@ from tests.helpers import noise_from_float
                 RootProperty.DERIVATIVE_ZERO: (1.00, 1.00),
                 RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
                 RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
+                RootProperty.IRREGULAR: (0.00, 0.01),
                 RootProperty.ASYMMETRIC: (0.00, 0.01),
             },
         ),
@@ -36,7 +36,7 @@ from tests.helpers import noise_from_float
                 RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
                 RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
                 RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
+                RootProperty.IRREGULAR: (0.00, 0.01),
                 RootProperty.ASYMMETRIC: (0.00, 0.01),
             },
         ),
@@ -49,7 +49,7 @@ from tests.helpers import noise_from_float
                 RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
                 RootProperty.DERIVATIVE_INFINITE: (1.00, 1.00),
                 RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
+                RootProperty.IRREGULAR: (0.00, 0.01),
                 RootProperty.ASYMMETRIC: (0.00, 0.01),
             },
         ),
@@ -62,7 +62,7 @@ from tests.helpers import noise_from_float
                 RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
                 RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
                 RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.99, 1.00),
+                RootProperty.IRREGULAR: (0.99, 1.00),
                 RootProperty.ASYMMETRIC: (0.00, 0.01),
             },
         ),
@@ -75,7 +75,7 @@ from tests.helpers import noise_from_float
                 RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
                 RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
                 RootProperty.DISCONTINUOUS: (0.00, 0.00),
-                RootProperty.ILL_BEHAVED: (0.99, 1.00),
+                RootProperty.IRREGULAR: (0.99, 1.00),
                 RootProperty.ASYMMETRIC: (0.00, 0.01),
             },
         ),
@@ -88,7 +88,7 @@ from tests.helpers import noise_from_float
                 RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
                 RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
                 RootProperty.DISCONTINUOUS: (0.49, 0.51),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
+                RootProperty.IRREGULAR: (0.00, 0.01),
                 RootProperty.ASYMMETRIC: (0.99, 1.00),
             },
         ),
@@ -101,7 +101,7 @@ from tests.helpers import noise_from_float
                 RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
                 RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
                 RootProperty.DISCONTINUOUS: (0.49, 0.51),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
+                RootProperty.IRREGULAR: (0.00, 0.01),
                 RootProperty.ASYMMETRIC: (0.99, 1.00),
             },
         ),
@@ -114,7 +114,7 @@ from tests.helpers import noise_from_float
                 RootProperty.DERIVATIVE_ZERO: (0.00, 0.00),
                 RootProperty.DERIVATIVE_INFINITE: (0.00, 0.00),
                 RootProperty.DISCONTINUOUS: (0.99, 1.00),
-                RootProperty.ILL_BEHAVED: (0.00, 0.01),
+                RootProperty.IRREGULAR: (0.00, 0.01),
                 RootProperty.ASYMMETRIC: (0.00, 0.01),
             },
         ),
@@ -142,7 +142,7 @@ def test_single_root_two_side_analyser_all_props(
     sampler = FunctionSampler(
         n_fun_samples=1000, n_roots=100, fun=fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(42)
     )
-    root = sampler.analyzable_roots[0]
+    root = sampler.roots[0]
 
     # --- act --------------------------
     analyser = SingleRootTwoSideAnalyser(sampler, root, n_root_samples=100, rng_seed=RngSeed(1234))
@@ -180,7 +180,7 @@ def test_single_root_two_side_analyser_asymmetric_linear(
     sampler = FunctionSampler(
         n_fun_samples=1000, n_roots=100, fun=fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(42)
     )
-    root = sampler.analyzable_roots[0]
+    root = sampler.roots[0]
 
     # --- act --------------------------
     analyser = SingleRootTwoSideAnalyser(sampler, root, n_root_samples=100, rng_seed=RngSeed(1234))
@@ -218,7 +218,7 @@ def test_single_root_two_side_analyser_asymmetric_nonlinear(
     sampler = FunctionSampler(
         n_fun_samples=1000, n_roots=100, fun=fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(42)
     )
-    root = sampler.analyzable_roots[0]
+    root = sampler.roots[0]
 
     # --- act --------------------------
     analyser = SingleRootTwoSideAnalyser(sampler, root, n_root_samples=100, rng_seed=RngSeed(1234))

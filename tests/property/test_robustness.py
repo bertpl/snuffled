@@ -26,6 +26,8 @@ def _zoo() -> list[Callable[[float], float]]:
         lambda x: float("inf") if x > 0.5 else x,  # +inf over a region
         lambda x: 1.0 / (x - 0.2) if x != 0.2 else float("inf"),  # pole
         lambda x: 1e-300 * (x - 0.1),  # underflow-prone
+        lambda x: x if abs(x) < 1e-3 or abs(x) > 0.99 else 0.0,  # zeros far from the root
+        lambda x: x if int(1e6 * abs(x)) % 3 else 0.0,  # zeros at many separate points
     ]
 
 
@@ -45,7 +47,6 @@ def _params(draw: st.DrawFn) -> dict:
         "seed": draw(_SEED),
         "n_fun_samples": draw(_N),
         "n_roots": draw(_N),
-        "n_root_samples": draw(_N),
     }
 
 

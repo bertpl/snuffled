@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from snuffled import Diagnostic, FunctionProperty, Snuffler
-from tests.helpers import only_with_numba_jit
+from snuffled._core.analysis.function import FunctionAnalyser
+from tests.helpers import noise_from_float, only_with_numba_jit
 
 
 # ==================================================================================================
@@ -25,9 +26,7 @@ from tests.helpers import only_with_numba_jit
 )
 def test_snuffler_extract_all_rootless(fun: Callable[[float], float]):
     # --- arrange ----------------------
-    snuffler = Snuffler(
-        fun=fun, x_min=-1.0, x_max=1.0, dx=1e-10, seed=42, n_fun_samples=1000, n_roots=100, n_root_samples=100
-    )
+    snuffler = Snuffler(fun=fun, x_min=-1.0, x_max=1.0, dx=1e-10, seed=42, n_fun_samples=1000, n_roots=100)
 
     # --- act --------------------------
     props = snuffler.extract_all()
@@ -52,7 +51,6 @@ def test_snuffler_extract_all_keeps_global_random_states():
         seed=42,
         n_fun_samples=1000,
         n_roots=10,
-        n_root_samples=10,
     )
     random_state_before = random.getstate()
     numpy_state_before = np.random.get_state()  # noqa: NPY002 -- the test checks the legacy global generator itself
@@ -81,7 +79,6 @@ def test_snuffler_is_freed_once_deleted_after_extract_all():
         seed=42,
         n_fun_samples=100,
         n_roots=10,
-        n_root_samples=10,
     )
     _ = snuffler.extract_all()  # extract_all() fills every cached value of the function sampler
     snuffler_ref = weakref.ref(snuffler)
@@ -111,7 +108,6 @@ def test_snuffler_accepts_numpy_integer_seed():
             seed=seed,
             n_fun_samples=100,
             n_roots=10,
-            n_root_samples=10,
         ).extract_all()
         for seed in [3, np.int64(3)]
     ]
@@ -168,10 +164,8 @@ def _f_nan_at_root(x: float) -> float:
 
 
 def _new_snuffler(fun: Callable[[float], float], n_fun_samples: int, seed: int = 42) -> Snuffler:
-    """Return a `Snuffler` of `fun` on [-1, 1] that analyzes only a few roots, with few samples around each root."""
-    return Snuffler(
-        fun=fun, x_min=-1.0, x_max=1.0, dx=1e-9, seed=seed, n_fun_samples=n_fun_samples, n_roots=10, n_root_samples=10
-    )
+    """Return a `Snuffler` of `fun` on [-1, 1] that analyzes only a few roots."""
+    return Snuffler(fun=fun, x_min=-1.0, x_max=1.0, dx=1e-9, seed=seed, n_fun_samples=n_fun_samples, n_roots=10)
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
@@ -185,6 +179,22 @@ def test_snuffler_extract_all_finds_roots_before_discontinuity_score(seed: int):
 
     # --- assert -----------------------
     assert props[FunctionProperty.DISCONTINUOUS] == pytest.approx(1 / 1001, rel=1e-6)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_snuffler_extract_all_keeps_root_samples_out_of_discontinuity_score(seed: int):
+    """The function analysis runs first, because the samples around the roots would change the score of noise."""
+    # --- arrange ----------------------
+    function_sampler = _new_snuffler(noise_from_float, n_fun_samples=100, seed=seed).function_sampler
+    function_sampler.sample_grid_and_find_roots()
+
+    # --- act --------------------------
+    props = _new_snuffler(noise_from_float, n_fun_samples=100, seed=seed).extract_all()
+
+    # --- assert -----------------------
+    # this function sampler holds no samples of a root analysis
+    expected_score = FunctionAnalyser(function_sampler).extract_property(FunctionProperty.DISCONTINUOUS)
+    assert props[FunctionProperty.DISCONTINUOUS] == expected_score
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
