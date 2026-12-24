@@ -50,7 +50,7 @@ def f_step_with_rounding_errors(x: float) -> float:
 
 def f_mostly_zero(x: float) -> float:
     """
-    f jumps up once, from 0, and rises slowly after that.
+    f is 0 on almost the whole interval and never decreases, so each score is 0.
 
     score_up_down_fx       -->   0.0
     score_up_down_x        -->   0.0

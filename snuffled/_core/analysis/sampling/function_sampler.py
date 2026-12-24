@@ -14,7 +14,7 @@ from snuffled._core.utils.sampling import multi_scale_samples
 from snuffled._core.utils.validation import require_min_n_samples
 
 # The rounding error of an f(x)-value is taken to be at most this share of |f(x)|. The computation of f(x) usually
-# rounds several times, by up to 0.5 * EPS each time.
+# rounds several times, by up to 0.5 * EPS each time, so this share leaves room for about 20 such errors.
 _FX_REL_ROUNDING_TOLERANCE = 10.0 * EPS
 
 

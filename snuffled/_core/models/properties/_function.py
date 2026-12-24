@@ -16,8 +16,10 @@ class FunctionProperty(StrEnum):
         - The score is 0 if the samples show at most 1 sign change, and 1 if the interval owned by each analyzed root is
           at most `dx` wide.
     - NON_MONOTONIC: how much f moves back and forth. The score is 1 if f moves up as much as it moves down, and
-      changes direction at least at every second sample. A difference between neighboring samples that is no
-      larger than rounding errors doesn't count as a change of direction.
+      changes direction at least at every second sample.
+        - A difference between neighboring samples that is no larger than rounding errors is skipped when the changes of
+          direction are counted, but it does count in how far f moves up or down. A function that is constant except for
+          rounding errors can therefore score above 0.
     - NONLINEAR: how much more |f| differs between 2 points on either side of a root than it does for a line through
       that root, on a logarithmic scale. The score is the average over the pairs of a sample and the interval end on
       the other side of the root, and then over the analyzed roots.

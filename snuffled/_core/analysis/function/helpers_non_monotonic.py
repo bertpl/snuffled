@@ -5,23 +5,17 @@ import numpy as np
 # The functions in this module are not methods of FunctionAnalyser, because numba cannot compile methods.
 @numba.njit
 def non_monotonicity_score(fx_diff: np.ndarray, fx_diff_signs: np.ndarray) -> float:
-    """Computes the non-monotonicity score.
+    """Return how much the function moves back and forth, as a score in [0, 1].
 
     Computed as the equally weighted mean of the following 3 scores:
       - up/down ratio in terms of f(x)       (equal up and down = 1.0)
       - up/down ratio in terms of x          (equal up and down = 1.0)
       - number of up/down flips              (>=50% of samples have flips = 1.0).
 
-    Note that it is perfectly possible for this score to be 1.0 or very, very close, e.g. in case of an extremely noisy
-    function.
-
     Args:
-        fx_diff: The differences between consecutive samples of f.
-        fx_diff_signs: The sign of each element of fx_diff: -1, 1, or 0 if the element is no larger than rounding
-            errors.
-
-    Returns:
-        The score, in [0, 1].
+        fx_diff: The differences between consecutive samples of f, including those no larger than rounding errors.
+        fx_diff_signs: The sign of each element of fx_diff, which is -1 or 1, but 0 for a difference that is no larger
+            than rounding errors. There must be at least 2 elements.
     """
     return (
         non_monotonicity_score_up_down_fx(fx_diff)
@@ -55,10 +49,11 @@ def non_monotonicity_score_n_up_down_flips(fx_diff_signs: np.ndarray) -> float:
     """Return how often the function changes direction, as a score in [0, 1].
 
     A change of direction, or flip, is a sign 1 that follows a sign -1, or the reverse. Any signs 0 in between are
-    skipped when flips are counted, but they do count in n below.
+    skipped.
 
-    A sequence of n signs has at most n-1 flips, and [-1, 1, -1, ...] reaches that maximum. If the signs are random, as
-    for noise, only about half as many are expected, so 0.5*(n-1) flips already give a score of 1.
+    A sequence of n signs, including any signs 0, has at most n-1 flips, and [-1, 1, -1, ...] reaches that maximum. If
+    the signs are random, as for noise, only about half as many are expected, so 0.5*(n-1) flips already give a score
+    of 1.
 
     `fx_diff_signs` must have at least 2 elements, because n-1 would otherwise be 0.
 

@@ -85,7 +85,7 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         return min(float(np.mean(n_halvings_to_owned_interval)) / math.log2(whole_interval_width / dx), 1.0)
 
     def _extract_non_monotonic(self) -> float:
-        """Return the non-monotonicity score, in which a difference no larger than rounding errors has no direction."""
+        """Return the non-monotonicity score, with sign 0 for each difference no larger than rounding errors."""
         fx_diff = self.function_sampler.fx_diff_values
         return non_monotonicity_score(
             fx_diff=fx_diff,
