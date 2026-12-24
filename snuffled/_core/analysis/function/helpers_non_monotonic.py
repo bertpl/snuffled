@@ -13,8 +13,15 @@ def non_monotonicity_score(fx_diff: np.ndarray, fx_diff_signs: np.ndarray) -> fl
       - number of up/down flips              (>=50% of samples have flips = 1.0).
 
     Note that it is perfectly possible for this score to be 1.0 or very, very close, e.g. in case of an extremely noisy
-    function. :param fx_diff: np.diff(fx_values) :param fx_diff_signs: the sign of each element of fx_diff: -1, 1, or 0
-    if the element is no larger than rounding errors :return: (float) score in [0, 1]
+    function.
+
+    Args:
+        fx_diff: The differences between consecutive samples of f.
+        fx_diff_signs: The sign of each element of fx_diff: -1, 1, or 0 if the element is no larger than rounding
+            errors.
+
+    Returns:
+        The score, in [0, 1].
     """
     return (
         non_monotonicity_score_up_down_fx(fx_diff)
