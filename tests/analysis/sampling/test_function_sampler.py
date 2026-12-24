@@ -168,7 +168,7 @@ def test_function_sampler_function_cache(test_fun_quad, x_before: list[float], x
 #  FunctionSampler - Rounding errors
 # ==================================================================================================
 def test_function_sampler_fx_rounding_tolerances():
-    """A tolerance is 10 * EPS relative to |f(x)|, and doesn't fall below that of the smallest normal float."""
+    """A tolerance is 10 * EPS * |f(x)|, and at least 10 * EPS * SMALLEST_NORMAL_FLOAT."""
     # --- arrange ----------------------
     sampler = FunctionSampler(lambda x: x, -2.0, 1.0, dx=1e-6, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100)
     sampler.fx_values = np.array([-2.0, 0.0, 1e-310, 3.0])
@@ -182,19 +182,17 @@ def test_function_sampler_fx_rounding_tolerances():
 
 
 @pytest.mark.parametrize("scale", [1.0, -1.0, 2.0**900, 2.0**-900])
-def test_function_sampler_fx_diff_signs(scale: float):
-    """The sign of a difference is 0 where 2 consecutive values can't be told apart, and the plain sign otherwise."""
+def test_function_sampler_is_fx_indistinguishable_from_next(scale: float):
+    """Consecutive values can't be told apart if they differ by no more than the sum of their tolerances."""
     # --- arrange ----------------------
     sampler = FunctionSampler(lambda x: x, -2.0, 1.0, dx=1e-6, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100)
     sampler.fx_values = scale * np.array([1.0, 1.0, 1.0 + 19 * EPS, 1.0 + 60 * EPS, 0.0, 0.0])
 
     # --- act --------------------------
     is_indistinguishable = sampler.is_fx_indistinguishable_from_next
-    signs = sampler.fx_diff_signs
 
     # --- assert -----------------------
     assert is_indistinguishable.tolist() == [True, True, False, False, True]
-    assert signs.tolist() == [0.0, 0.0, np.sign(scale), -np.sign(scale), 0.0]
 
 
 # ==================================================================================================

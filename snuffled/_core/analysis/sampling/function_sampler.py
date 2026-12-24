@@ -174,9 +174,9 @@ class FunctionSampler:
     def fx_rounding_tolerances(self) -> np.ndarray:
         """Each element is the size of the rounding error that the corresponding entry of fx_values may have.
 
-        A magnitude below SMALLEST_NORMAL_FLOAT is raised to SMALLEST_NORMAL_FLOAT, because below it the float spacing
-        stops shrinking, while _FX_REL_ROUNDING_TOLERANCE * |f(x)| keeps shrinking and rounds to 0 for most subnormal
-        values.
+        The size is _FX_REL_ROUNDING_TOLERANCE * |f(x)|. An |f(x)| below SMALLEST_NORMAL_FLOAT is first raised to
+        SMALLEST_NORMAL_FLOAT: for such small values, the float spacing stops shrinking, while
+        _FX_REL_ROUNDING_TOLERANCE * |f(x)| keeps shrinking and rounds to 0 for most subnormal values.
         """
         return _FX_REL_ROUNDING_TOLERANCE * np.maximum(np.abs(self.fx_values), SMALLEST_NORMAL_FLOAT)
 
@@ -188,14 +188,6 @@ class FunctionSampler:
         rounding errors alone can cause such a difference.
         """
         return np.abs(self.fx_diff_values) <= self.fx_rounding_tolerances[:-1] + self.fx_rounding_tolerances[1:]
-
-    @property
-    def fx_diff_signs(self) -> np.ndarray:
-        """Each element is the sign of the corresponding entry of fx_diff_values: -1.0, 0.0 or 1.0.
-
-        The sign is 0.0 where 2 consecutive fx_values can't be told apart.
-        """
-        return np.where(self.is_fx_indistinguishable_from_next, 0.0, np.sign(self.fx_diff_values))
 
     # --------------------------------------------------------------------------
     #  Specialized - Roots

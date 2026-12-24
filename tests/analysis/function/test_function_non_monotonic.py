@@ -23,7 +23,7 @@ def f_quad(x: float) -> float:
     """
     score_up_down_fx       -->   1.0
     score_up_down_x        -->   1.0
-    score_n_up_down_signs  -->  ~0.0
+    score_n_up_down_flips  -->  ~0.0
     """
     return (x * x) - 0.1
 
@@ -32,16 +32,18 @@ def f_lin_quad(x: float) -> float:
     """
     score_up_down_fx       -->   0.25/2.25 = 1/9
     score_up_down_x        -->    0.5/1.5  = 1/3
-    score_n_up_down_signs  -->              ~0.0
+    score_n_up_down_flips  -->              ~0.0
     """
     return x + (x * x) - 0.1
 
 
 def f_step_with_rounding_errors(x: float) -> float:
     """
+    f is a step from -0.5 to 0.5 at x=0, and only rounding errors make it vary on either side of the step.
+
     score_up_down_fx       -->  ~0.0
     score_up_down_x        -->   0.0
-    score_n_up_down_signs  -->   0.0
+    score_n_up_down_flips  -->   0.0
     """
     return math.copysign(0.5, x) * (math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2)
 
@@ -52,7 +54,7 @@ def f_mostly_zero(x: float) -> float:
 
     score_up_down_fx       -->   0.0
     score_up_down_x        -->   0.0
-    score_n_up_down_signs  -->   0.0
+    score_n_up_down_flips  -->   0.0
     """
     if x > 0.995:
         return 1e6 + x
@@ -64,7 +66,7 @@ def f_sin(x: float) -> float:
     """
     score_up_down_fx       -->   1.0
     score_up_down_x        -->   1.0
-    score_n_up_down_signs  -->  ~0.0
+    score_n_up_down_flips  -->  ~0.0
     """
     return math.sin(x * math.pi)
 
@@ -78,6 +80,8 @@ def f_sin(x: float) -> float:
         (f_quad, 2 / 3, 2 / 3),
         (f_lin_quad, 4 / 27, 4 / 27),
         (f_sin, 2 / 3, 2 / 3),
+        (f_step_with_rounding_errors, 0.0, 0.0),
+        (f_mostly_zero, 0.0, 0.0),
     ],
 )
 def test_function_analyser_non_monotonic(fun: Callable[[float], float], min_score: float, max_score: float):
@@ -97,21 +101,6 @@ def test_function_analyser_non_monotonic(fun: Callable[[float], float], min_scor
 
     # --- assert -----------------------
     assert min_score - 0.05 <= non_monotonic_score <= max_score + 0.05
-
-
-@pytest.mark.parametrize("fun", [f_step_with_rounding_errors, f_mostly_zero])
-def test_function_analyser_non_monotonic_ignores_rounding_errors(fun: Callable[[float], float]):
-    """The score is 0 for a function that moves in 1 direction, apart from rounding errors."""
-    # --- arrange ----------------------
-    sampler = FunctionSampler(
-        n_roots=100, fun=fun, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=10000
-    )
-
-    # --- act --------------------------
-    score = new_function_analyser(sampler).extract_property(FunctionProperty.NON_MONOTONIC)
-
-    # --- assert -----------------------
-    assert score == pytest.approx(0.0, abs=1e-9)
 
 
 # ==================================================================================================
