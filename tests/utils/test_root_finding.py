@@ -164,6 +164,43 @@ def test_determine_root_width(true_root: float, true_root_width: float):
     assert 0.8 * true_root_width <= root.width <= 1.2 * true_root_width
 
 
+@pytest.mark.parametrize("rel_start_offset", [-0.49, -0.2, 0.0, 0.3, 0.49])
+def test_determine_root_width_centers_root(rel_start_offset: float):
+    """The root lies near the middle of a wide stretch of zeros, wherever in that stretch the search starts."""
+    # --- arrange ----------------------
+    true_root, true_root_width = 0.3, 0.1
+    fun = partial(f_lin_with_wide_zero, root=true_root, zero_width=true_root_width)
+
+    # --- act --------------------------
+    root = determine_root_width(fun, true_root + rel_start_offset * true_root_width, -1.0, 1.0, dx_min=EPS * EPS)
+
+    # --- assert -----------------------
+    # the search overshoots each edge of the stretch by at most about 10% of the distance between that edge and the
+    # starting point, so the middle is off by at most about 5% of true_root_width
+    assert root.x == pytest.approx(true_root, abs=0.06 * true_root_width)
+    assert root.fx == 0.0
+
+
+def test_determine_root_width_nonzero_middle():
+    """The root is the zero where the search starts if the function is not 0 in the middle of the interval found."""
+
+    # --- arrange ----------------------
+    def fun(x: float) -> float:
+        """Return 0 at 0.25 and 0.5, but not at 0.375, the middle of the interval that the search finds."""
+        if x in (0.25, 0.5):
+            return 0.0
+        else:
+            return x - 0.3
+
+    # --- act --------------------------
+    # the search takes steps of dx_min / 2 = 0.25 until the function is not 0: to the right it ends at 0.75, to the
+    # left it passes the zero at 0.25 and ends at 0.0
+    root = determine_root_width(fun, 0.5, -1.0, 1.0, dx_min=0.5)
+
+    # --- assert -----------------------
+    assert (root.x_min, root.x, root.x_max) == (0.0, 0.5, 0.75)
+
+
 def test_determine_root_width_edge_case():
     """This test set up such that each case has a zero so wide it crosses at least one edge of [x_min, x_max]"""
 

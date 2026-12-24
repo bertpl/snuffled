@@ -234,3 +234,28 @@ def test_roots_analyser_no_roots():
     # --- assert -----------------------
     for value in all_props.as_array():
         assert value == 0.0
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_roots_analyser_symmetric_stretch_of_zeros(seed: int):
+    """The ASYMMETRIC score is near 0 for every seed if a symmetric function is 0 on a stretch around its root."""
+
+    # --- arrange ----------------------
+    dx = 1e-6
+
+    def fun(_x: float) -> float:
+        """Increase linearly with slope 1, except for a stretch of zeros centered at 0.3."""
+        if abs(_x - 0.3) <= 3 * dx:
+            return 0.0
+        else:
+            return _x - 0.3 - math.copysign(3 * dx, _x - 0.3)
+
+    sampler = FunctionSampler(
+        n_fun_samples=1000, n_roots=100, fun=fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(seed)
+    )
+
+    # --- act --------------------------
+    analyser = RootsAnalyser(sampler, n_root_samples=100, rng_seed=RngSeed(seed))
+
+    # --- assert -----------------------
+    assert analyser.extract_property(RootProperty.ASYMMETRIC) <= 0.01
