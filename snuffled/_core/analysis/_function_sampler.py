@@ -289,8 +289,8 @@ class FunctionSampler:
         """Return the range (x_left, x_right) of the x values closer to `root` than to any other sign change.
 
         On each side, the range ends halfway to the next sign change of the sample grid, or at the interval edge if
-        there is none. `root` must be one of `roots`: the sign change of any other root would count as a neighboring
-        one.
+        there is none. `root` must be one of `roots`. For a root that is not in `roots`, the range would end
+        halfway to that root's own sign change.
         """
         positions = self._sign_change_positions
         positions_left = positions[positions < root.x]
@@ -315,8 +315,8 @@ class FunctionSampler:
     def _analyzed_interval_indices(self) -> list[int]:
         """Return the indices of the root intervals in which `roots` searches, in increasing order.
 
-        These are all root intervals of `candidate_root_intervals`, or a random subset of 'n_roots' of them if there
-        are more.
+        The searched intervals are all root intervals of `candidate_root_intervals`, or a random subset of 'n_roots' of
+        them if there are more than 'n_roots'.
         """
         root_intervals, _ = self.candidate_root_intervals
         if len(root_intervals) > self.n_roots:

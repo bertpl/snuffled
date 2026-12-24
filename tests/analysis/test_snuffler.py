@@ -183,7 +183,7 @@ def test_snuffler_extract_all_finds_roots_before_discontinuity_score(seed: int):
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_snuffler_extract_all_keeps_root_samples_out_of_discontinuity_score(seed: int):
-    """The discontinuity score of noise is the same as without the samples that the root analysis adds."""
+    """The discontinuity score of noise is the same as without the samples of the root analysis."""
     # --- arrange ----------------------
     function_sampler = _new_snuffler(noise_from_float, n_fun_samples=100, seed=seed).function_sampler
     function_sampler.sample_grid_and_find_roots()

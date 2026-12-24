@@ -14,7 +14,7 @@ from snuffled._core.utils.rng_seed import RngSeed
 #  Test functions, each with a root at 0
 # ==================================================================================================
 def _power(p: float) -> Callable[[float], float]:
-    """Return the function sign(x) * |x|**p, which is 0 at 0 also for a negative p."""
+    """Return the function sign(x) * |x|**p, with the value 0 at x = 0 even for a negative p."""
 
     def fun(x: float) -> float:
         """Return sign(x) * |x|**p, or 0 at x = 0."""
@@ -65,10 +65,10 @@ def _extract_root_props(
         (lambda x: math.copysign(1.0, x), {RootProperty.DISCONTINUOUS: 0.5}),
         (_power(-1), {RootProperty.DISCONTINUOUS: 1 - 1 / 3}),
         (_power(-8), {RootProperty.DISCONTINUOUS: 1 - 1 / 10}),
-        # log2(1e8) = 26.6 is the difference in log2(|f|) between the sides
+        # log2(1e8) = 26.6 is the difference in log2(|f|) between the sides; a difference of 8 scores half the maximum
         (lambda x: x if x < 0 else 1e8 * x, {RootProperty.ASYMMETRIC: 26.6 / (26.6 + 8)}),
-        # these functions mix 2 behaviors; their scores depend on dx = 1e-9, because the jump or the cubic term adds to
-        # a score only at the distances where that term dominates
+        # these functions mix 2 behaviors; their scores depend on dx = 1e-9, because each behavior adds to a score
+        # only at the distances where that behavior dominates
         (
             lambda x: x + math.copysign(1e-6, x),
             {RootProperty.DERIVATIVE_INFINITE: 0.20, RootProperty.DISCONTINUOUS: 0.06},

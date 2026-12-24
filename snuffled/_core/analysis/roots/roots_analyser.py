@@ -12,12 +12,13 @@ from .single_root_analyser import SingleRootAnalyser
 
 
 class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
-    """`RootsAnalyser` averages each root property over the roots that the function sampler found."""
+    """`RootsAnalyser` averages each root property over the roots of the function sampler."""
 
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
     def __init__(self, function_sampler: FunctionSampler, rng_seed: RngSeed) -> None:
+        """Set up the analysis; `rng_seed` determines where the function is sampled around each root."""
         super().__init__(function_sampler)
         self._rng_seed = rng_seed.get_derived_seed("roots_analyser")
 
@@ -28,6 +29,7 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
         return SnuffledRootProperties()
 
     def extract_property(self, prop: str) -> float:
+        """Return the average of 1 root property over all analyzed roots, or 0.0 if there are none."""
         if prop not in RootProperty:
             raise ValueError(f"Property {prop} not supported")
 

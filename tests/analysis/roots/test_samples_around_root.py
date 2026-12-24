@@ -12,17 +12,17 @@ from snuffled._core.utils.root_finding import find_odd_root
 _DX = 2.0**-30
 
 
-def _new_function_sampler(fun: Callable[[float], float], x_min: float = -1.0, x_max: float = 1.0) -> FunctionSampler:
-    """Return a function sampler of `fun` on [x_min, x_max]."""
+def _new_function_sampler(fun: Callable[[float], float], *, x_min: float = -1.0, x_max: float = 1.0) -> FunctionSampler:
+    """Return a function function_sampler of `fun` on [x_min, x_max]."""
     return FunctionSampler(
         fun=fun, x_min=x_min, x_max=x_max, dx=_DX, rng_seed=RngSeed(1), n_fun_samples=100, n_roots=100
     )
 
 
-def _sample_around_single_root(sampler: FunctionSampler, seed: int = 0) -> SamplesAroundRoot:
-    """Return the samples around the only root that the sample grid of `sampler` shows."""
-    (root,) = sampler.roots
-    return SamplesAroundRoot.from_root(root, sampler, RngSeed(seed))
+def _sample_around_single_root(function_sampler: FunctionSampler, seed: int = 0) -> SamplesAroundRoot:
+    """Return the samples around the only root that the sample grid of `function_sampler` shows."""
+    (root,) = function_sampler.roots
+    return SamplesAroundRoot.from_root(root, function_sampler, RngSeed(seed))
 
 
 # ==================================================================================================
@@ -34,12 +34,14 @@ def test_samples_around_root_in_middle():
     samples = _sample_around_single_root(_new_function_sampler(lambda x: 8 * x))
 
     # --- assert -----------------------
-    assert samples.log2_farther_edge_distance == pytest.approx(30, abs=1e-6)
-    assert np.array_equal(np.floor(samples.log2_distances), np.arange(len(samples.log2_distances)))
+    assert samples.log2_farther_edge_distance_in_dx == pytest.approx(30, abs=1e-6)
+    assert np.array_equal(np.floor(samples.log2_distances_in_dx), np.arange(len(samples.log2_distances_in_dx)))
     assert np.all(samples.is_sampled[:, :30])
-    assert np.all(samples.is_in_interval[:, :30])
+    assert np.all(samples.is_start_in_interval[:, :30])
     # log2(|f|) = log2(8 * distance) = 3 + log2(distance / dx) + log2(dx)
-    assert samples.log2_abs_fx[:, :30] == pytest.approx(np.tile(3 + samples.log2_distances[:30] - 30, (2, 1)), abs=1e-6)
+    assert samples.log2_abs_fx[:, :30] == pytest.approx(
+        np.tile(3 + samples.log2_distances_in_dx[:30] - 30, (2, 1)), abs=1e-6
+    )
 
 
 def test_samples_around_root_near_edge():
@@ -48,8 +50,8 @@ def test_samples_around_root_near_edge():
     samples = _sample_around_single_root(_new_function_sampler(lambda x: x, x_min=-(2.0**-20)))
 
     # --- assert -----------------------
-    assert samples.log2_farther_edge_distance == pytest.approx(30, abs=1e-6)
-    assert np.sum(samples.is_in_interval, axis=1).tolist() == [10, 30]
+    assert samples.log2_farther_edge_distance_in_dx == pytest.approx(30, abs=1e-6)
+    assert np.sum(samples.is_start_in_interval, axis=1).tolist() == [10, 30]
     assert np.all(np.sum(samples.is_sampled, axis=1) <= [10, 30])
     assert np.all(np.sum(samples.is_sampled, axis=1) >= [9, 29])
 
@@ -72,14 +74,14 @@ def test_samples_around_root_zeros():
 def test_samples_around_root_ends_halfway_to_root_of_grid():
     """A side ends halfway to the next root that the sample grid shows, and the halvings beyond stay unsampled."""
     # --- arrange ----------------------
-    sampler = _new_function_sampler(lambda x: x * (x - 0.5))
-    root = min(sampler.roots, key=lambda r: abs(r.x))
+    function_sampler = _new_function_sampler(lambda x: x * (x - 0.5))
+    root = min(function_sampler.roots, key=lambda r: abs(r.x))
 
     # --- act --------------------------
-    samples = SamplesAroundRoot.from_root(root, sampler, RngSeed(0))
+    samples = SamplesAroundRoot.from_root(root, function_sampler, RngSeed(0))
 
     # --- assert -----------------------
-    distances = _DX * np.exp2(samples.log2_distances)
+    distances = _DX * np.exp2(samples.log2_distances_in_dx)
     assert np.array_equal(samples.is_sampled[1], distances <= 0.25)
     assert np.array_equal(samples.is_sampled[0], distances <= 1.0)
 
@@ -89,15 +91,15 @@ def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
     """A side ends halfway to the first sample whose sign shows a root that the sample grid misses."""
     # --- arrange ----------------------
     width = 2.0**-12  # f is negative from `width` to 8 * `width`, which the coarse grid doesn't show
-    sampler = _new_function_sampler(lambda x: -1.0 if width < x < 8 * width else x)
-    root = find_odd_root(sampler.f, x_min=-0.5 * width, x_max=0.4 * width, dx_min=1e-30)
-    sampler.roots = [root]  # without this, bisection can find another of the 3 roots
+    function_sampler = _new_function_sampler(lambda x: -1.0 if width < x < 8 * width else x)
+    root = find_odd_root(function_sampler.f, x_min=-0.5 * width, x_max=0.4 * width, dx_min=1e-30)
+    function_sampler.roots = [root]  # without this, bisection can find another of the 3 roots
 
     # --- act --------------------------
-    samples = SamplesAroundRoot.from_root(root, sampler, RngSeed(seed))
+    samples = SamplesAroundRoot.from_root(root, function_sampler, RngSeed(seed))
 
     # --- assert -----------------------
-    distances = _DX * np.exp2(samples.log2_distances)
+    distances = _DX * np.exp2(samples.log2_distances_in_dx)
     first_wrong_distance = np.min(distances[distances > width])
     assert np.array_equal(samples.is_sampled[1], distances <= 0.5 * first_wrong_distance)
     assert np.sum(samples.is_sampled[0]) >= 29
@@ -107,10 +109,12 @@ def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
 def test_samples_around_root_ignores_single_sample(seed: int):
     """A side with a single sample counts as a side without samples, because 1 sample shows no slope."""
     # --- arrange ----------------------
-    sampler = _new_function_sampler(lambda x: x, x_min=-2 * _DX)  # only the first halving fits on the left side
+    function_sampler = _new_function_sampler(
+        lambda x: x, x_min=-2 * _DX
+    )  # only the first halving fits on the left side
 
     # --- act --------------------------
-    samples = _sample_around_single_root(sampler, seed)
+    samples = _sample_around_single_root(function_sampler, seed)
 
     # --- assert -----------------------
     assert not np.any(samples.is_sampled[0])

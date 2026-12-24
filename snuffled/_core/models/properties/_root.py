@@ -10,7 +10,10 @@ class RootProperty(StrEnum):
     strongest form of the property at every scale.
 
     A score averages over all scales between `dx` and the interval width: every doubling of the distance to the root
-    counts equally, so most of its weight lies close to the root.
+    counts equally, so most of the score's weight lies close to the root.
+
+    If f has several roots, a score is the average over the analyzed roots. Without roots, every score is 0, and
+    `Diagnostic.NO_ZEROS_DETECTED` flags this case.
 
     - IRREGULAR: how irregularly |f| grows with the distance to the root, as for noise or for a pattern that repeats
       at every scale.
@@ -18,10 +21,10 @@ class RootProperty(StrEnum):
       as infinitely flat.
     - DERIVATIVE_INFINITE: how steep f is around the root. |x|**p scores 1 - p for p < 1. If p is so close to 0 that f
       can hardly be told apart from a step, f scores partly or entirely on DISCONTINUOUS.
-    - DISCONTINUOUS: how much f looks like a step or a pole. A pure step scores 0.5, and ever stronger poles
-      approach 1, whereas FunctionProperty.DISCONTINUOUS is 1 for a pure step. A continuous function can score too:
-      a very steep part looks like a step at every scale larger than its own width.
-    - ASYMMETRIC: how much the size of f differs between the 2 sides of the root.
+    - DISCONTINUOUS: how much f looks like a step or a pole. A pure step scores 0.5, whereas it scores 1 on
+      FunctionProperty.DISCONTINUOUS. The score of a pole approaches 1 as the pole gets stronger. A continuous
+      function can score too: a very steep part looks like a step at every scale larger than its own width.
+    - ASYMMETRIC: how much |f| differs between the 2 sides of the root.
     """
 
     IRREGULAR = "root_irregular"
