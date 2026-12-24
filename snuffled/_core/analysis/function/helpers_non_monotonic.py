@@ -14,7 +14,7 @@ def non_monotonicity_score(fx_diff: np.ndarray, fx_diff_signs: np.ndarray) -> fl
     Note that it is perfectly possible for this score to be 1.0 or very, very close, e.g. in case of an extremely noisy
     function.
     :param fx_diff: np.diff(fx_values)
-    :param fx_diff_signs: smooth_sign_array(np.diff(fx_values))
+    :param fx_diff_signs: the sign of each element of fx_diff: -1, 1, or 0 for a step no larger than rounding errors
     :return: (float) score in [0, 1]
     """
     return (
@@ -46,43 +46,20 @@ def non_monotonicity_score_up_down_x(fx_diff_signs: np.ndarray) -> float:
 
 @numba.njit(inline="always")
 def non_monotonicity_score_n_up_down_flips(fx_diff_signs: np.ndarray) -> float:
-    """Analyze fx_diff_sign and count how often its sign flips from <0 to >0 or vice versa.
+    """Return how often the function changes direction, as a score in [0, 1].
 
-    Based on the smooth_sign function.  Each time a flip happens, we count the smallest of the two extrema as
-    contribution of that flip.
+    A change of direction is a step up that follows a step down, or the reverse. Steps with sign 0 in between don't
+    matter.
 
-    The theoretical maximum we could obtain that way is (n-1), which would happen for sign sequence [-1, 1, -1, ...].
-    In practice, even for perfectly noisy sequence (with random sign flips with 50% chance) we would expect only a
-    max value of 0.5*(n-1), so we use this normalization factor to normalize our result to [0,1] (with extra clipping,
-    just to be sure).
+    A sequence of n signs has at most n-1 changes of direction, for [-1, 1, -1, ...]. If the signs are random, as for
+    noise, only about half as many are expected, so 0.5*(n-1) changes already give a score of 1.
 
     Examples:
-        [-1,  1, -1,  1, -1]                ->    1.0      (Because we clip to [0,1])
+        [-1,  1, -1,  1, -1]                ->    1.0      (because the score is limited to 1)
         [-1, -1,  1,  1, -1]                ->    1.0
         [-1,  1,  1,  1,  1]                ->    0.5
-        [-0.5,  0.5,  1,    0.5,  -0.5]     ->    0.50
-        [-0.5,  0.2,  0.5,  0.2,  -0.5]     ->    0.50
-        [-0.2,  0.2, -0.2,  0.2,  -0.2]     ->    0.20
-        [-1,  -0.1,   0.01, -0.1,  -1]      ->    0.01
-
+        [-1,  0,  1,  1,  1]                ->    0.5
     """
-    # fx_diff_signs is non-empty: it has n_fun_samples - 1 elements, and n_fun_samples >= 10 is
-    # enforced at construction (MIN_USEFUL_N_SAMPLES), so [0] is always safe.
-    extrema = [fx_diff_signs[0]]
-    for fx_diff_sign in fx_diff_signs:
-        if np.sign(fx_diff_sign) * np.sign(extrema[-1]) >= 0:
-            # same sign as last extrema remembered (or 0)
-            if abs(fx_diff_sign) > abs(extrema[-1]):
-                # more extreme value of same sign -> overwrite last element
-                extrema[-1] = fx_diff_sign
-        else:
-            # different sign as last extrema remembered -> append
-            extrema.append(fx_diff_sign)
-
-    if len(extrema) > 1:
-        score = sum([min(abs(float(v1)), abs(float(v2))) for v1, v2 in zip(extrema[:-1], extrema[1:])])
-        normalized_score = min(1.0, score / (0.5 * (len(fx_diff_signs) - 1)))
-        return float(normalized_score)
-    else:
-        # fx_diff_signs has no sign flips
-        return 0.0
+    nonzero_signs = fx_diff_signs[fx_diff_signs != 0]
+    n_flips = np.sum(nonzero_signs[1:] != nonzero_signs[:-1])
+    return float(min(1.0, n_flips / (0.5 * (len(fx_diff_signs) - 1))))

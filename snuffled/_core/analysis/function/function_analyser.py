@@ -87,7 +87,7 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     def _extract_non_monotonic(self) -> float:
         return non_monotonicity_score(
             fx_diff=self.function_sampler.fx_diff_values,
-            fx_diff_signs=self.function_sampler.fx_diff_smooth_sign,
+            fx_diff_signs=self.function_sampler.fx_diff_signs,
         )
 
     def _extract_flat_intervals(self) -> float:

@@ -51,7 +51,6 @@ def test_diagnostic_analyser_no_zeros_detected(fun: Callable[[float], float], ex
         dx=1e-9,
         rng_seed=RngSeed(42),
         n_fun_samples=1000,
-        rel_tol_scale=10.0,
     )
     analyser = DiagnosticAnalyser(sampler)
 

@@ -164,81 +164,37 @@ def test_function_sampler_function_cache(test_fun_quad, x_before: list[float], x
     assert set(cache_contents) == {(x, fx) for x, fx in zip(x_values, fx_values)} | set(x_fx_before) | set(x_fx_after)
 
 
-@pytest.mark.parametrize("n", [100, 1_000, 10_000, 100_000])
-def test_function_sampler_robust_estimated_fx_max(n: int):
-    # --- arrange ----------------------
-    def f_linear(x):
-        return x
-
-    x_min = -1.0
-    x_max = 1.0
-    dx = 1e-9
-    sampler = FunctionSampler(f_linear, x_min, x_max, dx=dx, rng_seed=RngSeed(42), n_fun_samples=n, n_roots=100)
-
-    # the relative deviation of the estimated max from the true max of 1.0 scales as 1/sqrt(n), but its
-    # constant factor depends on the sampled grid, so the bound allows 4 times 1/sqrt(n)
-    max_rel_deviation = 4 / math.sqrt(n)
-
-    # --- act --------------------------
-    estimated_max = sampler.robust_estimated_fx_max
-
-    # --- assert -----------------------
-    assert estimated_max == pytest.approx(1.0, rel=max_rel_deviation)
-
-
 # ==================================================================================================
-#  FunctionSampler - Tolerances
+#  FunctionSampler - Rounding errors
 # ==================================================================================================
-def test_function_sampler_tol_array_local(test_fun_quad):
+def test_function_sampler_fx_rounding_tolerances():
+    """A tolerance is 10 * EPS relative to |f(x)|, and doesn't fall below that of the smallest normal float."""
     # --- arrange ----------------------
-    x_min, x_max = -2.0, 1.0
-    n = 1000
-    dx = 1e-6
-    rel_tol_scale = 10.0
-    sampler = FunctionSampler(
-        test_fun_quad,
-        x_min,
-        x_max,
-        dx=dx,
-        rng_seed=RngSeed(42),
-        n_fun_samples=n,
-        rel_tol_scale=rel_tol_scale,
-        n_roots=100,
-    )
-
-    expected_tol_array = np.maximum(abs(sampler.fx_values), SMALLEST_NORMAL_FLOAT) * EPS * rel_tol_scale
+    sampler = FunctionSampler(lambda x: x, -2.0, 1.0, dx=1e-6, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100)
+    sampler.fx_values = np.array([-2.0, 0.0, 1e-310, 3.0])
 
     # --- act --------------------------
-    tol_array = sampler.tol_array_local
+    tolerances = sampler.fx_rounding_tolerances
 
     # --- assert -----------------------
-    assert np.array_equal(tol_array, expected_tol_array)
+    min_tolerance = 10 * EPS * SMALLEST_NORMAL_FLOAT
+    assert tolerances.tolist() == [20 * EPS, min_tolerance, min_tolerance, 30 * EPS]
 
 
-def test_function_sampler_tol_array_global(test_fun_quad):
+@pytest.mark.parametrize("scale", [1.0, -1.0, 2.0**900, 2.0**-900])
+def test_function_sampler_fx_diff_signs(scale: float):
+    """The sign of a difference is 0 where 2 consecutive values can't be told apart, and the plain sign otherwise."""
     # --- arrange ----------------------
-    x_min, x_max = -2.0, 1.0
-    n = 1000
-    dx = 1e-6
-    rel_tol_scale = 10.0
-    sampler = FunctionSampler(
-        test_fun_quad,
-        x_min,
-        x_max,
-        dx=dx,
-        rng_seed=RngSeed(42),
-        n_fun_samples=n,
-        rel_tol_scale=rel_tol_scale,
-        n_roots=100,
-    )
-
-    expected_tol_array = max(sampler.robust_estimated_fx_max, SMALLEST_NORMAL_FLOAT) * EPS * rel_tol_scale * np.ones(n)
+    sampler = FunctionSampler(lambda x: x, -2.0, 1.0, dx=1e-6, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100)
+    sampler.fx_values = scale * np.array([1.0, 1.0, 1.0 + 19 * EPS, 1.0 + 60 * EPS, 0.0, 0.0])
 
     # --- act --------------------------
-    tol_array = sampler.tol_array_global
+    is_indistinguishable = sampler.is_fx_indistinguishable_from_next
+    signs = sampler.fx_diff_signs
 
     # --- assert -----------------------
-    assert np.array_equal(tol_array, expected_tol_array)
+    assert is_indistinguishable.tolist() == [True, True, False, False, True]
+    assert signs.tolist() == [0.0, 0.0, np.sign(scale), -np.sign(scale), 0.0]
 
 
 # ==================================================================================================
@@ -280,7 +236,7 @@ def f_near_underflow(x: float) -> float:
 def test_function_sampler_roots(fun: Callable[[float], float], n_roots: int):
     # --- arrange ----------------------
     sampler = FunctionSampler(
-        fun, x_min=-1, x_max=1, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=n_roots, rel_tol_scale=10.0
+        fun, x_min=-1, x_max=1, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=n_roots
     )
     candidate_root_intervals = sampler.candidate_root_intervals
 

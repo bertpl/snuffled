@@ -7,12 +7,15 @@ import numpy as np
 
 from snuffled._core.models.root_analysis import Root
 from snuffled._core.utils.constants import EPS, FX_CLIP, SMALLEST_NORMAL_FLOAT
-from snuffled._core.utils.math import smooth_sign_array
 from snuffled._core.utils.rng import sample_without_replacement
 from snuffled._core.utils.rng_seed import RngSeed
 from snuffled._core.utils.root_finding import find_odd_root
 from snuffled._core.utils.sampling import multi_scale_samples
 from snuffled._core.utils.validation import require_min_n_samples
+
+# The rounding error of an f(x)-value is taken to be at most this share of |f(x)|. The computation of f(x) usually
+# rounds several times, by up to 0.5 * EPS each time.
+_FX_REL_ROUNDING_TOLERANCE = 10.0 * EPS
 
 
 class FunctionSampler:
@@ -36,7 +39,6 @@ class FunctionSampler:
         rng_seed: RngSeed,
         n_fun_samples: int,
         n_roots: int,
-        rel_tol_scale: float = 10.0,
     ) -> None:
         """Set up the sampling of `fun` on [x_min, x_max].
 
@@ -70,7 +72,6 @@ class FunctionSampler:
         self.dx = dx
         self.n_fun_samples = n_fun_samples
         self.n_roots = n_roots
-        self.rel_tol = EPS * rel_tol_scale
 
         # --- cache ------------------------------
         self._fun_cache: dict[float, float] = {}
@@ -166,77 +167,35 @@ class FunctionSampler:
         """Each element is the difference between 2 consecutive fx_values, so the array is 1 shorter than fx_values."""
         return np.diff(self.fx_values)
 
-    @cached_property
-    def robust_estimated_fx_max(self) -> float:
-        """Robust, approximate estimate of max(f(x)), not susceptible to single-sample outliers.
-
-        Such outliers might arise in certain corner cases.
-
-        NOTE: this value is not guaranteed to be equal or larger than abs(f(x)), but should provide a reasonable
-              estimate under most regular circumstances.
-        """
-        q = 1 - (1 / math.sqrt(self.n_fun_samples))
-        return (1 / q) * float(np.quantile(abs(self.fx_values), q))
-
     # --------------------------------------------------------------------------
-    #  Specialized - Tolerances
+    #  Specialized - Rounding errors
     # --------------------------------------------------------------------------
     @cached_property
-    def tol_array_local(self) -> np.ndarray:
-        """Return (n_fun_samples,)-sized array with absolute (>0) LOCAL tolerance values.
+    def fx_rounding_tolerances(self) -> np.ndarray:
+        """Each element is the size of the rounding error that the corresponding entry of fx_values may have.
 
-        These represent the tolerance wrt numerical rounding errors on a LOCAL per-sample basis, i.e. computed
-        based on the magnitude of each f(x) sample; a magnitude below SMALLEST_NORMAL_FLOAT is raised to
-        SMALLEST_NORMAL_FLOAT, because below it the float spacing stops shrinking, while rel_tol*|f(x)| keeps
-        shrinking and rounds to 0 for most subnormal f(x) samples.
+        A magnitude below SMALLEST_NORMAL_FLOAT is raised to SMALLEST_NORMAL_FLOAT, because below it the float spacing
+        stops shrinking, while _FX_REL_ROUNDING_TOLERANCE * |f(x)| keeps shrinking and rounds to 0 for most subnormal
+        values.
         """
-        return self.rel_tol * np.maximum(abs(self.fx_values), SMALLEST_NORMAL_FLOAT)
-
-    @cached_property
-    def tol_array_global(self) -> np.ndarray:
-        """Return (n_fun_samples,)-sized array with absolute (>0) GLOBAL tolerance values.
-
-        These represent the tolerance wrt numerical rounding errors on a GLOBAL basis, i.e. computed based on the
-        overall (~maximum) magnitude of f(x), raised to SMALLEST_NORMAL_FLOAT if it is smaller, so that the tolerance
-        does not shrink below the float spacing when all f(x) values are subnormal.  This is a constant array.
-        """
-        return np.full(self.n_fun_samples, self.rel_tol * max(self.robust_estimated_fx_max, SMALLEST_NORMAL_FLOAT))
+        return _FX_REL_ROUNDING_TOLERANCE * np.maximum(np.abs(self.fx_values), SMALLEST_NORMAL_FLOAT)
 
     @property
     def is_fx_indistinguishable_from_next(self) -> np.ndarray:
         """Each element is True if 2 consecutive fx_values can't be told apart; the array is 1 shorter than fx_values.
 
-        Values can't be told apart if they differ by no more than the sum of their tolerances in `tol_array_local`,
-        because rounding errors alone can cause such a difference.
+        Values can't be told apart if they differ by no more than the sum of their `fx_rounding_tolerances`, because
+        rounding errors alone can cause such a difference.
         """
-        return np.abs(self.fx_diff_values) <= self.tol_array_local[:-1] + self.tol_array_local[1:]
+        return np.abs(self.fx_diff_values) <= self.fx_rounding_tolerances[:-1] + self.fx_rounding_tolerances[1:]
 
-    @cached_property
-    def fx_diff_smooth_sign(self) -> np.ndarray:
-        """Return an array with elements in [-1,+1] representing a more nuanced np.sign(np.diff(fx_values)).
+    @property
+    def fx_diff_signs(self) -> np.ndarray:
+        """Each element is the sign of the corresponding entry of fx_diff_values: -1.0, 0.0 or 1.0.
 
-        Local and global tolerances are used to determine the threshold around which differences transition
-        (smoothly) from 0 to 1 or 0 to -1.
-
-        See also smooth_sign().
+        The sign is 0.0 where 2 consecutive fx_values can't be told apart.
         """
-        # determine inner_tol, outer_tol
-        tol_global = self.tol_array_global
-        tol_local = self.tol_array_local
-
-        inner_tol = np.minimum(tol_local, tol_global)  # make sure inner_tol[i] is the smallest of both tolerances
-        outer_tol = np.maximum(tol_local, tol_global)  # make sure outer_tol[i] is the largest of both tolerances
-
-        # reduce to size n-1 from size n  (take sum)
-        inner_tol = inner_tol[1:] + inner_tol[:-1]  # take sum of both tolerances
-        outer_tol = outer_tol[1:] + outer_tol[:-1]  # take sum of both tolerances
-
-        # compute smooth_sign
-        return smooth_sign_array(
-            x=self.fx_diff_values,
-            inner_tol=inner_tol,
-            outer_tol=outer_tol,
-        )
+        return np.where(self.is_fx_indistinguishable_from_next, 0.0, np.sign(self.fx_diff_values))
 
     # --------------------------------------------------------------------------
     #  Specialized - Roots

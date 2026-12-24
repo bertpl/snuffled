@@ -113,7 +113,6 @@ def test_function_analyser_flat_intervals(fun: Callable[[float], float], min_sco
         dx=1e-9,
         rng_seed=RngSeed(42),
         n_fun_samples=10000,
-        rel_tol_scale=10.0,
     )
     analyser = new_function_analyser(sampler)
 
@@ -148,7 +147,6 @@ def test_function_analyser_flat_intervals_trend_1():
                 dx=1e-9,
                 rng_seed=RngSeed(42),
                 n_fun_samples=10_000,
-                rel_tol_scale=10.0,
             )
         ).extract_property(FunctionProperty.FLAT_INTERVALS)
         for x0 in np.linspace(-0.95, 0.95, 100)
@@ -186,7 +184,6 @@ def test_function_analyser_flat_intervals_trend_2():
                 dx=1e-9,
                 rng_seed=RngSeed(42),
                 n_fun_samples=10_000,
-                rel_tol_scale=10.0,
             )
         ).extract_property(FunctionProperty.FLAT_INTERVALS)
         for c in np.linspace(1, 20, 100)
@@ -224,7 +221,6 @@ def test_function_analyser_flat_intervals_trend_3():
                 dx=1e-9,
                 rng_seed=RngSeed(42),
                 n_fun_samples=10_000,
-                rel_tol_scale=10.0,
             )
         ).extract_property(FunctionProperty.FLAT_INTERVALS)
         for c in c_values
