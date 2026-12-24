@@ -28,9 +28,9 @@ snuffled looks for a root wherever f changes sign between 2 neighboring samples 
 
 Each root is sampled **once per halving on each side**, at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 
-This sampling is done in 1 or more **passes**, each at other random places, and the scores of all passes are averaged. More passes make a score vary less with the `seed` argument of `Snuffler`, which determines the random places, but don't change what the score measures.
+Sampling a root once per halving on each side is 1 **pass**. snuffled makes 1 or more passes per root, each at other random places, and averages the scores of all passes. More passes make a score vary less with the `seed` argument of `Snuffler`, which determines the random places, but don't change what the score measures.
 
-The number of passes follows from the `n_fun_samples` argument of `Snuffler`, the number of samples across the whole interval: 1 pass per 500 of those samples, divided over the roots and rounded up to a whole number per root. With `n_fun_samples=10_000`:
+The number of passes follows from the `n_fun_samples` argument of `Snuffler`, which is the number of samples across the whole interval. Each root gets `n_fun_samples / (500 * number of roots)` passes, rounded up to a whole number. With `n_fun_samples=10_000`:
 
 - **a single root** gets 20 passes;
 - **with 20 or more roots**, each root gets 1 pass.

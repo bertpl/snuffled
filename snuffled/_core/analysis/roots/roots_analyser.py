@@ -12,8 +12,10 @@ from .samples_around_root import SamplesAroundRoot
 from .single_root_analyser import SingleRootAnalyser
 
 # A sampling pass takes 1 set of samples around 1 root. The analysis makes 1 pass per _N_FUN_SAMPLES_PER_ADDED_PASS
-# samples of the function's grid, divided over the roots. The passes then take a roughly constant share of all function
-# evaluations, unless there are so many roots that 1 pass per root already exceeds that number.
+# samples of the sample grid, and divides those passes over the roots, rounded up to a whole number per root.
+#
+# The passes then take a roughly constant share of all function evaluations, unless there are more roots than passes to
+# divide: each root still gets 1 pass.
 _N_FUN_SAMPLES_PER_ADDED_PASS = 500
 
 
