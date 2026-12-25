@@ -210,18 +210,16 @@ class FunctionSampler:
     @cached_property
     def roots(self) -> list[Root]:
         """Return the root found in each of at most 'n_roots' root intervals; each root has deriv_sign != 0."""
-        roots, _ = self._root_search_result
-        return roots
-
-    @property
-    def grid_and_root_search_samples(self) -> list[tuple[float, float]]:
-        """Each (x, f(x))-tuple is a sample of the sample grid or of the root search.
-
-        The samples of other analyses are never included, whichever analyses have already run. The first use evaluates
-        the grid and searches for the roots, unless `roots` has already done so.
-        """
-        _, samples = self._root_search_result
-        return samples
+        root_intervals = self.candidate_root_intervals
+        return [
+            find_odd_root(
+                fun=self.f,
+                x_min=x_min,
+                x_max=x_max,
+                dx_min=(EPS * EPS) * (self.x_max - self.x_min),
+            )
+            for x_min, x_max in [root_intervals[i] for i in self._analyzed_interval_indices]
+        ]
 
     def compute_nearest_sign_change_distances(self, root: Root) -> np.ndarray:
         """Return the distances from `root` to the next sign change of the sample grid on its left and on its right.
@@ -235,31 +233,6 @@ class FunctionSampler:
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
-    @cached_property
-    def _root_search_result(self) -> tuple[list[Root], list[tuple[float, float]]]:
-        """Search for the roots, and return them with the (x, f(x)) samples of the sample grid and of the search.
-
-        The search records its own samples. The function cache would not do, because it also holds the samples of every
-        analysis that ran before the search.
-        """
-        samples = dict(zip(self.x_values.tolist(), self.fx_values.tolist()))
-
-        def f_recorded(x: float) -> float:
-            samples[x] = fx = self.f(x)
-            return fx
-
-        root_intervals = self.candidate_root_intervals
-        roots = [
-            find_odd_root(
-                fun=f_recorded,
-                x_min=x_min,
-                x_max=x_max,
-                dx_min=(EPS * EPS) * (self.x_max - self.x_min),
-            )
-            for x_min, x_max in [root_intervals[i] for i in self._analyzed_interval_indices]
-        ]
-        return roots, list(samples.items())
-
     @cached_property
     def _analyzed_interval_indices(self) -> list[int]:
         """Return the indices of the root intervals in which `roots` searches, in increasing order.

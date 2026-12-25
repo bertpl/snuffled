@@ -41,8 +41,9 @@ class Snuffler:
 
         `n_fun_samples` is the number of samples across the whole interval. It also determines how often the function is
         sampled around each root, and at the ends of random parts of the interval; those samples are extra evaluations
-        on top of `n_fun_samples`. If the function has few roots, a higher `n_fun_samples` makes its root scores vary
-        less with `seed`.
+        on top of `n_fun_samples`.
+
+        If the function has few roots, a higher `n_fun_samples` makes its root scores vary less with `seed`.
 
         Raises:
             TypeError: If `seed` is not an integer, such as a Python `int` or a NumPy integer.
@@ -58,6 +59,8 @@ class Snuffler:
         # only once
         root_surroundings_sampler = RootSurroundingsSampler(function_sampler, rng_seed)
         analysis_scales = AnalysisScales(dx=dx, whole_interval_width=x_max - x_min)
+        # the random sub-intervals cover only the scales above the boundary, because the root scores describe the scales
+        # below it
         random_sub_interval_sampler = RandomSubIntervalSampler(
             function_sampler, rng_seed, min_width=analysis_scales.boundary
         )
@@ -70,6 +73,8 @@ class Snuffler:
     # --------------------------------------------------------------------------
     def extract_all(self) -> SnuffledProperties:
         """Extract every root property, function property and diagnostic."""
+        # The function analysis comes first: its discontinuity score uses every sample taken so far, so another order
+        # would change that score.
         function_props = self._function_analyser.extract_all()
         root_props = self._roots_analyser.extract_all()
 

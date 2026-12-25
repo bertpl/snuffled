@@ -1,12 +1,9 @@
 import math
 from collections.abc import Callable
 
-import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.function.helpers_high_dynamic_range import high_dynamic_range_score
-from snuffled._core.analysis.sampling import RandomSubIntervals
 from snuffled._core.models import FunctionProperty
 from snuffled._core.utils.rng_seed import RngSeed
 from tests.analysis.helpers import new_function_analyser
@@ -19,33 +16,6 @@ def _compute_score(fun: Callable[[float], float], *, dx: float = 1e-9) -> float:
         fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(42), n_fun_samples=10_000, n_roots=100
     )
     return new_function_analyser(function_sampler).extract_property(FunctionProperty.HIGH_DYNAMIC_RANGE)
-
-
-# ==================================================================================================
-#  Score of given sub-intervals
-# ==================================================================================================
-@pytest.mark.parametrize(
-    "fx_left, fx_right, expected_score",
-    [
-        ([1.0], [1.0], 0.0),
-        ([-3.0], [3.0], 0.0),  # the signs of f don't matter
-        ([1.0], [2.0**16], 0.5),
-        ([2.0**16], [-1.0], 0.5),
-        ([1.0, 1.0], [1.0, 2.0**32], 0.5),  # the doublings are averaged before they are turned into a score
-        ([0.0, 1.0, 1.0], [1.0, 0.0, 2.0**16], 0.5),  # a sub-interval with a 0 at either end is skipped
-        ([0.0, 1.0], [0.0, 0.0], 0.0),  # every sub-interval is skipped
-        ([2.0**-1074], [2.0**-1058], 0.5),  # both values are subnormal
-    ],
-)
-def test_high_dynamic_range_score(fx_left: list[float], fx_right: list[float], expected_score: float):
-    """The score matches its known value for sub-intervals with the given values of f at their ends."""
-    # --- arrange ----------------------
-    sub_intervals = RandomSubIntervals(
-        widths=np.ones(len(fx_left)), fx_left=np.array(fx_left), fx_right=np.array(fx_right)
-    )
-
-    # --- act / assert -----------------
-    assert high_dynamic_range_score(sub_intervals) == pytest.approx(expected_score, abs=1e-12)
 
 
 # ==================================================================================================
@@ -92,7 +62,7 @@ def test_function_analyser_high_dynamic_range_line(x_root: float, dx: float):
 
 
 def test_function_analyser_high_dynamic_range_rises_gradually():
-    """The score rises gradually as f with a root gets larger at one side of that root."""
+    """The score of exp(k*x) - 1 rises gradually as k increases."""
     # --- act --------------------------
     scores = [_compute_score(lambda x, k=k: math.exp(k * x) - 1) for k in [1, 10, 30, 100, 300]]
 

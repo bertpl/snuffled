@@ -6,7 +6,7 @@ from snuffled._core.utils.rng_seed import RngSeed
 
 
 def new_function_analyser(function_sampler: FunctionSampler, *, seed: int = 42) -> FunctionAnalyser:
-    """Return a `FunctionAnalyser` whose samples around the roots and random sub-intervals follow from `seed`."""
+    """Return a `FunctionAnalyser` whose random sub-intervals, and samples around the roots, follow from `seed`."""
     rng_seed = RngSeed(seed)
     return FunctionAnalyser(
         RootSurroundingsSampler(function_sampler, rng_seed),

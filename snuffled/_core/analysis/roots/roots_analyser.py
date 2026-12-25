@@ -18,7 +18,8 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
     def __init__(self, root_surroundings_sampler: RootSurroundingsSampler, analysis_scales: AnalysisScales) -> None:
         """Set up the analysis of the function that `root_surroundings_sampler` samples.
 
-        `analysis_scales` sets the size of the neighborhood of each root.
+        `analysis_scales` sets the size of the neighborhood of each root. It must hold the `dx` and the interval width
+        of the function sampler of `root_surroundings_sampler`.
         """
         super().__init__(root_surroundings_sampler.function_sampler)
         self._root_surroundings_sampler = root_surroundings_sampler

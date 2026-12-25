@@ -9,15 +9,21 @@ from snuffled._core.models import FunctionProperty, SnuffledFunctionProperties
 from snuffled._core.models.root_analysis import Root
 
 from .helpers_discontinuous import discontinuity_score
-from .helpers_high_dynamic_range import high_dynamic_range_score
 from .helpers_non_monotonic import non_monotonicity_score
+
+# The high dynamic range score is 0.5 if |f| doubles this many times, on average, between the 2 ends of a sub-interval.
+#
+# With this value, a line scores at most about 0.05 if dx is at most 1e-6 times the width of the whole interval, and the
+# score still rises gradually for functions whose |f| spans hundreds of doublings.
+_MEAN_N_DOUBLINGS_AT_HALF_SCORE = 16.0
 
 
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     """Extract the function properties of a sampled function.
 
-    The value of a property does not depend on which properties were extracted, or which other analyses were run, before
-    it.
+    `FunctionProperty.DISCONTINUOUS` uses every sample that was taken before it, so its value depends on which analyses
+    ran earlier. `extract_all()` always extracts the properties in the same order. The other properties don't depend on
+    what ran before them.
     """
 
     # --------------------------------------------------------------------------
@@ -40,7 +46,7 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     def extract_property(self, prop: str) -> float:
         match prop:
             case FunctionProperty.HIGH_DYNAMIC_RANGE:
-                return high_dynamic_range_score(self._random_sub_interval_sampler.random_sub_intervals)
+                return self._extract_high_dynamic_range()
             case FunctionProperty.MANY_ZEROES:
                 return self._extract_many_zeroes()
             case FunctionProperty.FLAT_INTERVALS:
@@ -55,6 +61,13 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     # --------------------------------------------------------------------------
     #  Internal methods
     # --------------------------------------------------------------------------
+    def _extract_high_dynamic_range(self) -> float:
+        """Return how strongly |f| differs between the 2 ends of a random sub-interval, as a score in [0, 1)."""
+        # The doublings are averaged before they are turned into a score. If each sub-interval got its own score first,
+        # 10 times as many doublings in a sub-interval that already has many would hardly raise the average.
+        mean_n_doublings = self._random_sub_interval_sampler.random_sub_intervals.mean_n_doublings
+        return mean_n_doublings / (mean_n_doublings + _MEAN_N_DOUBLINGS_AT_HALF_SCORE)
+
     def _extract_many_zeroes(self) -> float:
         """Return the `FunctionProperty.MANY_ZEROES` score, averaged also over the passes of `RootSurroundingsSampler`.
 

@@ -12,8 +12,7 @@ from snuffled._core.analysis.function.helpers_discontinuous import (
 )
 from snuffled._core.models import FunctionProperty
 from snuffled._core.utils.rng_seed import RngSeed
-from tests.analysis.helpers import new_function_analyser, new_roots_analyser
-from tests.helpers import noise_from_float
+from tests.analysis.helpers import new_function_analyser
 
 
 # ==================================================================================================
@@ -77,25 +76,29 @@ def test_function_analyser_discontinuity(fun: Callable[[float], float], min_scor
     assert min_score <= discontinuity_score <= max_score
 
 
-@pytest.mark.parametrize("seed", [0, 1, 2])
-def test_function_analyser_discontinuity_does_not_depend_on_root_analysis(seed: int):
-    """The discontinuity score of noise is the same whether the root analysis runs before or after it."""
+@pytest.mark.parametrize("is_peak_sampled_before, expected_score", [(False, 0.0), (True, 0.5)])
+def test_function_analyser_discontinuity_uses_earlier_samples(is_peak_sampled_before: bool, expected_score: float):
+    """The score counts a peak that is too narrow for the sample grid, if the function was already sampled there."""
+
     # --- arrange ----------------------
-    # noise varies at every scale, so its score would change if it also used the samples of the root analysis
-    function_sampler_1, function_sampler_2 = [
-        FunctionSampler(
-            noise_from_float, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(seed), n_fun_samples=100, n_roots=10
-        )
-        for _ in range(2)
-    ]
+    def f_line_with_peak(x: float) -> float:
+        """Return x, but x + 1 on a stretch of 1e-8 wide, so that the 2 jumps are half of the total movement."""
+        if 0.3 <= x < 0.3 + 1e-8:
+            return x + 1
+        else:
+            return x
+
+    function_sampler = FunctionSampler(
+        f_line_with_peak, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=10
+    )
+    if is_peak_sampled_before:
+        _ = function_sampler.f(0.3 + 5e-9)
 
     # --- act --------------------------
-    score_before = new_function_analyser(function_sampler_1).extract_property(FunctionProperty.DISCONTINUOUS)
-    _ = new_roots_analyser(function_sampler_2).extract_all()
-    score_after = new_function_analyser(function_sampler_2).extract_property(FunctionProperty.DISCONTINUOUS)
+    score = new_function_analyser(function_sampler).extract_property(FunctionProperty.DISCONTINUOUS)
 
     # --- assert -----------------------
-    assert score_after == score_before
+    assert score == pytest.approx(expected_score, abs=0.01)
 
 
 # ==================================================================================================

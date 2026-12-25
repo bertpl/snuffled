@@ -20,15 +20,16 @@ class FunctionProperty(StrEnum):
         - A difference between neighboring samples that is no larger than rounding errors is skipped when the changes of
           direction are counted, but it does count in how far f moves up or down. A function that is constant except for
           rounding errors can therefore score above 0.
-    - HIGH_DYNAMIC_RANGE: how strongly the size of f differs from place to place. It is measured on random parts of the
-      whole interval, as the number of times that |f| doubles or halves between the 2 ends of a part.
-        - The score is D / (D + 16), where D is the average of that number over the parts. It approaches 1 for functions
-          such as exp(k*x) with an increasing k.
+    - HIGH_DYNAMIC_RANGE: how strongly the size of f differs from place to place. The difference is measured on random
+      parts of the whole interval, as the number of times that the smaller |f| at the 2 ends of a part has to double to
+      reach the larger one.
+        - The score rises with the average number of doublings over the parts, and approaches 1 for functions such as
+          exp(k*x) with an increasing k.
         - The widths of the parts are spread evenly on a logarithmic scale, from sqrt(dx * width) up to width, where
           width is the width of the whole interval.
         - The score is 0 for a function whose |f| is the same everywhere, such as a step from -1 to 1. A line scores at
-          most about 0.05 if `dx` is at most 1e-6 times the width, and up to about 0.1 for a larger `dx`.
-        - The score doesn't depend on where the roots are, or on whether there are any.
+          most about 0.05 if `dx` is at most 1e-6 times the width, and can score higher for a larger `dx`.
+        - The score is computed without the roots, so a function without roots can also score above 0.
         - A part with an end at which f is exactly 0 is skipped. The score is 0 if every part is skipped.
     - DISCONTINUOUS: the share of the total up-and-down movement of f that happens in jumps. The score is 1 for a pure
       step. A very steep part of a continuous function can count as a jump.

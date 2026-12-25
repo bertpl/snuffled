@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from snuffled import Diagnostic, FunctionProperty, Snuffler
-from tests.helpers import only_with_numba_jit
+from tests.helpers import noise_from_float, only_with_numba_jit
 
 
 # ==================================================================================================
@@ -208,6 +208,9 @@ def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
         _f_nan_beside_jump,
         _f_nan_at_root,
         lambda x: math.sin(200 * x),  # there are more roots than n_roots, so the analysis draws a subset of them
+        # these 2 functions vary at every scale, so their discontinuity score depends on the samples that it uses
+        noise_from_float,
+        lambda x: x * (1 + 0.5 * noise_from_float(x)),
     ],
 )
 def test_snuffler_extract_all_does_not_depend_on_earlier_calls(fun: Callable[[float], float]):
