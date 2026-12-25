@@ -23,16 +23,17 @@ def _compute_score(fun: Callable[[float], float], *, dx: float = 1e-9) -> float:
 # ==================================================================================================
 @pytest.mark.parametrize("n_doublings", [32, 64, 256])
 def test_function_analyser_high_dynamic_range_exponential(n_doublings: int):
-    """The score of an exponential rises by equal amounts each time its doublings double, up to 1 at 1024 doublings."""
+    """The score of an exponential rises by the same amount for each factor of 2 in its number of doublings, up to 1."""
     # --- act --------------------------
-    score_of_half, score, score_of_double = [
+    score_of_half_n_doublings, score, score_of_double_n_doublings = [
         _compute_score(lambda x, n=n: 2.0 ** (n * x / 2)) for n in (n_doublings / 2, n_doublings, 2 * n_doublings)
     ]
 
     # --- assert -----------------------
-    assert score_of_double - score == pytest.approx(score - score_of_half, rel=1e-9)
-    # extrapolated to 1024 doublings over the whole interval, with the same rise per factor of 2, the score is 1
-    assert score + math.log2(1024 / n_doublings) * (score - score_of_half) == pytest.approx(1.0, rel=1e-9)
+    assert score_of_double_n_doublings - score == pytest.approx(score - score_of_half_n_doublings, rel=1e-9)
+    # extrapolated to 1024 doublings over the whole interval, with the same rise per factor of 2, the score is 1; an
+    # exponential with 1024 doublings can't be measured, because the function sampler limits |f| to FX_CLIP
+    assert score + math.log2(1024 / n_doublings) * (score - score_of_half_n_doublings) == pytest.approx(1.0, rel=1e-9)
 
 
 @pytest.mark.parametrize("dx", [1e-14, 1e-9, 1e-4, 1e-2])
@@ -78,7 +79,7 @@ def test_function_analyser_high_dynamic_range_line(x_root: float, dx: float):
 
 
 def test_function_analyser_high_dynamic_range_is_at_most_one():
-    """The score is limited to 1 for exp(700*x), which has more doublings than the steepest exponential."""
+    """The score is limited to 1 for exp(700*x), which starts far below 1 and so has more than 1024 doublings."""
     # --- act / assert -----------------
     assert _compute_score(lambda x: math.exp(700 * x)) == 1.0
 

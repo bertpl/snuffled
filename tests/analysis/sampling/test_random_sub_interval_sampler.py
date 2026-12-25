@@ -49,7 +49,7 @@ def test_random_sub_interval_sampler_widths(min_width: float):
 
 
 def test_random_sub_interval_sampler_places():
-    """Each sub-interval lies at a random place in the whole interval, and the 2 values of f belong to its ends."""
+    """Each sub-interval lies at a random place in the whole interval, and holds the values of f at its own 2 ends."""
     # --- arrange ----------------------
     function_sampler = _new_function_sampler(lambda x: 2 * x, x_min=-1.0, x_max=3.0)
 

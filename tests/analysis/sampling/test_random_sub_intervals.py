@@ -1,5 +1,3 @@
-import math
-
 import numpy as np
 import pytest
 
@@ -7,7 +5,7 @@ from snuffled._core.analysis.sampling import RandomSubIntervals
 
 
 def _new_sub_intervals(
-    x_left: list[float], x_right: list[float], fx_left: list[float], fx_right: list[float]
+    *, x_left: list[float], x_right: list[float], fx_left: list[float], fx_right: list[float]
 ) -> RandomSubIntervals:
     """Return the given sub-intervals of the whole interval [-1, 1]."""
     return RandomSubIntervals(
@@ -36,7 +34,7 @@ def test_random_sub_intervals_d_f(fx_left: list[float], fx_right: list[float], e
     """The average number of doublings of f matches its known value for the given values of f at the ends."""
     # --- arrange ----------------------
     n = len(fx_left)
-    sub_intervals = _new_sub_intervals([-1.0] * n, [1.0] * n, fx_left, fx_right)
+    sub_intervals = _new_sub_intervals(x_left=[-1.0] * n, x_right=[1.0] * n, fx_left=fx_left, fx_right=fx_right)
 
     # --- act / assert -----------------
     assert sub_intervals.d_f == pytest.approx(expected_d_f, abs=1e-12)
@@ -53,13 +51,13 @@ def test_random_sub_intervals_d_f(fx_left: list[float], fx_right: list[float], e
     ],
 )
 def test_random_sub_intervals_d_line(x_left: float, x_right: float):
-    """The exact number of doublings of a line equals the average over many lines with evenly spread roots."""
+    """`d_line` equals the average number of doublings of many lines with evenly spread roots."""
     # --- arrange ----------------------
     roots = (np.arange(1_000_000) + 0.5) / 500_000 - 1.0
     average_over_lines = np.mean(np.abs(np.log2(np.abs(x_left - roots)) - np.log2(np.abs(x_right - roots))))
 
     # --- act --------------------------
-    d_line = _new_sub_intervals([x_left], [x_right], [1.0], [1.0]).d_line
+    d_line = _new_sub_intervals(x_left=[x_left], x_right=[x_right], fx_left=[1.0], fx_right=[1.0]).d_line
 
     # --- assert -----------------------
     assert d_line == pytest.approx(average_over_lines, rel=1e-3)
@@ -69,7 +67,8 @@ def test_random_sub_intervals_d_line(x_left: float, x_right: float):
 def test_random_sub_intervals_d_steepest_exp(x_left: float, x_right: float):
     """`d_steepest_exp` equals the number of doublings of an exponential that grows from 1 to 2**1024."""
     # --- act --------------------------
-    d_steepest_exp = _new_sub_intervals([x_left], [x_right], [1.0], [1.0]).d_steepest_exp
+    sub_intervals = _new_sub_intervals(x_left=[x_left], x_right=[x_right], fx_left=[1.0], fx_right=[1.0])
+    d_steepest_exp = sub_intervals.d_steepest_exp
 
     # --- assert -----------------------
     # that exponential doubles 1024 times over the whole interval [-1, 1], which is 512 times per unit of x
@@ -80,21 +79,21 @@ def test_random_sub_intervals_leave_out_same_sub_intervals():
     """A sub-interval with a 0 at an end is left out of all 3 averages."""
     # --- arrange ----------------------
     x_left, x_right = [-1.0, 0.1], [1.0, 0.2]
-    both = _new_sub_intervals(x_left, x_right, [1.0, 0.0], [4.0, 1.0])
-    only_first = _new_sub_intervals(x_left[:1], x_right[:1], [1.0], [4.0])
+    both_sub_intervals = _new_sub_intervals(x_left=x_left, x_right=x_right, fx_left=[1.0, 0.0], fx_right=[4.0, 1.0])
+    only_first_sub_interval = _new_sub_intervals(x_left=x_left[:1], x_right=x_right[:1], fx_left=[1.0], fx_right=[4.0])
 
     # --- act / assert -----------------
-    assert (both.d_f, both.d_line, both.d_steepest_exp) == (
-        only_first.d_f,
-        only_first.d_line,
-        only_first.d_steepest_exp,
+    assert (both_sub_intervals.d_f, both_sub_intervals.d_line, both_sub_intervals.d_steepest_exp) == (
+        only_first_sub_interval.d_f,
+        only_first_sub_interval.d_line,
+        only_first_sub_interval.d_steepest_exp,
     )
 
 
 def test_random_sub_intervals_all_have_an_end_with_zero():
     """All 3 averages are 0 if every sub-interval has an end at which f is 0."""
     # --- arrange ----------------------
-    sub_intervals = _new_sub_intervals([-1.0, 0.1], [1.0, 0.2], [0.0, 1.0], [0.0, 0.0])
+    sub_intervals = _new_sub_intervals(x_left=[-1.0, 0.1], x_right=[1.0, 0.2], fx_left=[0.0, 1.0], fx_right=[0.0, 0.0])
 
     # --- act / assert -----------------
     assert (sub_intervals.d_f, sub_intervals.d_line, sub_intervals.d_steepest_exp) == (0.0, 0.0, 0.0)
@@ -119,5 +118,5 @@ def test_random_sub_intervals_reference_functions_unchanged_by_width(scale: floa
     ]
 
     # --- act / assert -----------------
-    assert math.isclose(scaled_sub_intervals.d_line, sub_intervals.d_line, rel_tol=1e-12)
-    assert math.isclose(scaled_sub_intervals.d_steepest_exp, sub_intervals.d_steepest_exp, rel_tol=1e-12)
+    assert scaled_sub_intervals.d_line == pytest.approx(sub_intervals.d_line, rel=1e-12)
+    assert scaled_sub_intervals.d_steepest_exp == pytest.approx(sub_intervals.d_steepest_exp, rel=1e-12)
