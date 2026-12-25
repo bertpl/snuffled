@@ -1,11 +1,11 @@
 """Every component that draws random numbers gets its own seed, derived from 1 user seed by hashing labels.
 
 A component's seed is derived from the user's seed by successive `get_derived_seed` calls, each with
-its own labels, such as `get_derived_seed("roots_analyser")` then `get_derived_seed("root", x)`. Its
-random numbers therefore depend only on the user's seed and those labels.
+its own labels, such as `get_derived_seed("root_surroundings_sampler")` then
+`get_derived_seed("root", x)`. Its random numbers therefore depend only on the user's seed and those labels.
 
-The components follow 2 rules, so that their results do not depend on the order in which properties
-are extracted:
+The components follow 2 rules, so that their random numbers do not depend on the order in which
+properties are extracted:
 
 - each independent sequence of draws has its own generator state; draws that always run in the same
   order share 1 state, which they advance in place;

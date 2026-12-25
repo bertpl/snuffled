@@ -28,9 +28,7 @@ class RootSurroundingsSampler:
     def __init__(self, function_sampler: FunctionSampler, rng_seed: RngSeed) -> None:
         """Set up the sampling; `rng_seed` determines where the function is sampled around each root."""
         self.function_sampler = function_sampler
-        # the seed depends on this label: another label would place every sample somewhere else, and so change every
-        # score that uses the samples
-        self._rng_seed = rng_seed.get_derived_seed("roots_analyser")
+        self._rng_seed = rng_seed.get_derived_seed("root_surroundings_sampler")
 
     # --------------------------------------------------------------------------
     #  Main API

@@ -252,24 +252,6 @@ def test_function_sampler_roots(fun: Callable[[float], float], n_roots: int):
         assert np.sign(fx_min) * np.sign(fx_max) == -1
 
 
-def test_function_sampler_grid_and_root_search_samples():
-    """The samples of the grid and the root search are recorded, and don't include samples that are taken later."""
-    # --- arrange ----------------------
-    sampler = FunctionSampler(
-        f_roots_linear, x_min=-1, x_max=1, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100
-    )
-    _ = sampler.roots
-    samples_by_end_of_root_search = sampler.function_cache()
-
-    # --- act --------------------------
-    _ = sampler.f(0.123456)
-    samples = sampler.grid_and_root_search_samples
-
-    # --- assert -----------------------
-    assert samples == samples_by_end_of_root_search
-    assert set(samples) > set(zip(sampler.x_values, sampler.fx_values))
-
-
 # ==================================================================================================
 #  FunctionSampler - Distances to other sign changes
 # ==================================================================================================

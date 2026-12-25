@@ -15,10 +15,15 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, root_surroundings_sampler: RootSurroundingsSampler) -> None:
-        """Set up the analysis of the function that `root_surroundings_sampler` samples."""
+    def __init__(self, root_surroundings_sampler: RootSurroundingsSampler, analysis_scales: AnalysisScales) -> None:
+        """Set up the analysis of the function that `root_surroundings_sampler` samples.
+
+        `analysis_scales` sets the size of the neighborhood of each root. It must hold the `dx` and the interval width
+        of the function sampler of `root_surroundings_sampler`.
+        """
         super().__init__(root_surroundings_sampler.function_sampler)
         self._root_surroundings_sampler = root_surroundings_sampler
+        self._analysis_scales = analysis_scales
 
     # --------------------------------------------------------------------------
     #  Main Implementation
@@ -43,12 +48,8 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
     @cached_property
     def _props_per_root_and_pass(self) -> list[SnuffledRootProperties]:
         """Return the properties of each root in each sampling pass; every root has the same number of passes."""
-        analysis_scales = AnalysisScales(
-            dx=self.function_sampler.dx,
-            whole_interval_width=self.function_sampler.x_max - self.function_sampler.x_min,
-        )
         return [
-            SingleRootAnalyser(samples, analysis_scales).extract_all()
+            SingleRootAnalyser(samples, self._analysis_scales).extract_all()
             for samples_per_pass in self._root_surroundings_sampler.samples_per_root_and_pass
             for samples in samples_per_pass
         ]

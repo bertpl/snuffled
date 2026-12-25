@@ -68,7 +68,7 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
         accurately in isolation.
 
         Overall flow
-          1) start with x_i, fx_i values     (the samples of the sample grid and of the root search)
+          1) start with x_i, fx_i values     (every sample taken so far, including those of the root search)
           2) iterate until stopping criterion is reached (max iters, max f evals, ...) ...
               a) select k intervals with largest dfx_i and dx_i > dx_min as candidates to be further investigated
               b) for the midpoints of the selected intervals, compute additional samples f(x_j) and add those to
@@ -96,15 +96,16 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
     n_samples_remaining = n_samples
 
     # --- iterative sampling ---------------------
-    # The root search narrows a jump across 0 down to 2 neighboring floats. Those 2 samples are needed to recognize a
-    # small jump, because the sample grid alone is too coarse to show it.
+    # The score starts from every sample that any analysis has taken so far, because those samples cost no extra
+    # evaluations.
     #
-    # The samples of `RootSurroundingsSampler` are left out: they would change the score of a function that varies at
-    # every scale, such as noise, by an amount that depends on which roots are analyzed.
+    # The roots are found first, because the root search narrows a jump across 0 down to 2 neighboring floats. Those 2
+    # samples are needed to recognize a small jump, because the sample grid alone is too coarse to show it.
     #
     # The samples stay sorted by x across iterations: each iteration merges its new samples into them, so the
     # initial samples are sorted only once.
-    samples = sorted(function_sampler.grid_and_root_search_samples)
+    _ = function_sampler.roots
+    samples = sorted(function_sampler.function_cache())
     x_values = np.array([x for x, fx in samples], dtype=np.float64)
     fx_values = np.array([fx for x, fx in samples], dtype=np.float64)
     for i in range(n_iters):
