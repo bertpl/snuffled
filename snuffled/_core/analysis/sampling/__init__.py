@@ -1,3 +1,4 @@
 from .function_sampler import FunctionSampler
+from .random_sub_interval_sampler import RandomSubIntervals, RandomSubIntervalSampler
 from .root_surroundings_sampler import RootSurroundingsSampler
 from .samples_around_root import SamplesAroundRoot

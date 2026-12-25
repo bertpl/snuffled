@@ -237,23 +237,28 @@ class FunctionSampler:
     # --------------------------------------------------------------------------
     @cached_property
     def _root_search_result(self) -> tuple[list[Root], list[tuple[float, float]]]:
-        """Search for the roots, and return them with all (x, f(x)) samples taken by the end of the search.
+        """Search for the roots, and return them with the (x, f(x)) samples of the sample grid and of the search.
 
-        Every analysis that takes samples of its own needs the roots first, so it takes those samples only after the
-        search. At the end of the search, the function cache therefore holds only the samples of the grid and of the
-        search itself.
+        The search records its own samples. The function cache would not do, because it also holds the samples of every
+        analysis that ran before the search.
         """
+        samples = dict(zip(self.x_values.tolist(), self.fx_values.tolist()))
+
+        def f_recorded(x: float) -> float:
+            samples[x] = fx = self.f(x)
+            return fx
+
         root_intervals = self.candidate_root_intervals
         roots = [
             find_odd_root(
-                fun=self.f,
+                fun=f_recorded,
                 x_min=x_min,
                 x_max=x_max,
                 dx_min=(EPS * EPS) * (self.x_max - self.x_min),
             )
             for x_min, x_max in [root_intervals[i] for i in self._analyzed_interval_indices]
         ]
-        return roots, self.function_cache()
+        return roots, list(samples.items())
 
     @cached_property
     def _analyzed_interval_indices(self) -> list[int]:

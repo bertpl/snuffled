@@ -252,17 +252,24 @@ def test_function_sampler_roots(fun: Callable[[float], float], n_roots: int):
         assert np.sign(fx_min) * np.sign(fx_max) == -1
 
 
-def test_function_sampler_grid_and_root_search_samples():
-    """The samples of the grid and the root search are recorded, and don't include samples that are taken later."""
+@pytest.mark.parametrize("is_sampled_before_search", [False, True])
+def test_function_sampler_grid_and_root_search_samples(is_sampled_before_search: bool):
+    """The samples are those of the grid and the root search, without samples taken before or after the search."""
     # --- arrange ----------------------
-    sampler = FunctionSampler(
-        f_roots_linear, x_min=-1, x_max=1, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100
-    )
-    _ = sampler.roots
-    samples_by_end_of_root_search = sampler.function_cache()
+    sampler, reference_sampler = [
+        FunctionSampler(
+            f_roots_linear, x_min=-1, x_max=1, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100
+        )
+        for _ in range(2)
+    ]
+    _ = reference_sampler.roots
+    samples_by_end_of_root_search = reference_sampler.function_cache()
 
     # --- act --------------------------
-    _ = sampler.f(0.123456)
+    if is_sampled_before_search:
+        _ = sampler.f(0.123456)
+    _ = sampler.roots
+    _ = sampler.f(0.654321)
     samples = sampler.grid_and_root_search_samples
 
     # --- assert -----------------------

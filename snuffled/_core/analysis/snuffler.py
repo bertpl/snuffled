@@ -1,14 +1,14 @@
 import operator
 from collections.abc import Callable
 
-from snuffled._core.models import SnuffledDiagnostics, SnuffledProperties
+from snuffled._core.models import AnalysisScales, SnuffledDiagnostics, SnuffledProperties
 from snuffled._core.utils.constants import DEFAULT_N_FUN_SAMPLES, DEFAULT_N_ROOTS
 from snuffled._core.utils.rng_seed import RngSeed
 
 from .diagnostic import DiagnosticAnalyser
 from .function import FunctionAnalyser
 from .roots import RootsAnalyser
-from .sampling import FunctionSampler, RootSurroundingsSampler
+from .sampling import FunctionSampler, RandomSubIntervalSampler, RootSurroundingsSampler
 
 
 class Snuffler:
@@ -40,8 +40,9 @@ class Snuffler:
         analysis leaves the global states of `random` and NumPy unchanged.
 
         `n_fun_samples` is the number of samples across the whole interval. It also determines how often the function is
-        sampled around each root; the samples around the roots are extra evaluations on top of `n_fun_samples`. If the
-        function has few roots, a higher `n_fun_samples` makes its root scores vary less with `seed`.
+        sampled around each root, and at the ends of random parts of the interval; those samples are extra evaluations
+        on top of `n_fun_samples`. If the function has few roots, a higher `n_fun_samples` makes its root scores vary
+        less with `seed`.
 
         Raises:
             TypeError: If `seed` is not an integer, such as a Python `int` or a NumPy integer.
@@ -56,8 +57,12 @@ class Snuffler:
         # the function analysis and the root analysis share 1 sampler, so that the function is sampled around the roots
         # only once
         root_surroundings_sampler = RootSurroundingsSampler(function_sampler, rng_seed)
-        self._function_analyser = FunctionAnalyser(root_surroundings_sampler)
-        self._roots_analyser = RootsAnalyser(root_surroundings_sampler)
+        analysis_scales = AnalysisScales(dx=dx, whole_interval_width=x_max - x_min)
+        random_sub_interval_sampler = RandomSubIntervalSampler(
+            function_sampler, rng_seed, min_width=analysis_scales.boundary
+        )
+        self._function_analyser = FunctionAnalyser(root_surroundings_sampler, random_sub_interval_sampler)
+        self._roots_analyser = RootsAnalyser(root_surroundings_sampler, analysis_scales)
         self._diagnostics_analyser = DiagnosticAnalyser(function_sampler)
 
     # --------------------------------------------------------------------------
