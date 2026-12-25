@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable
 
 import numpy as np
@@ -14,38 +15,71 @@ from tests.helpers import is_sorted_with_tolerance, noise_from_float
 #  Test functions     (for x-range [-1,1])
 # ==================================================================================================
 def f_linear(x: float) -> float:
-    """Should be found to be 0% flat"""
+    """f should be 0% flat"""
     return x
 
 
 def f_rounded_1(x: float) -> float:
-    """Should be found to be non-0% flat"""
+    """f should be partly flat, because only samples less than about 1e-6 apart can have the same value"""
     return round(x * 1e6) / 1e-6
 
 
 def f_rounded_2(x: float) -> float:
-    """Should be found to be >90% flat"""
+    """f should be mostly flat, because it is constant between its few jumps"""
     return round(x * 10) / 10
 
 
 def f_constant(x: float) -> float:
-    """Should be found to be fully flat"""
+    """f should be fully flat"""
     return 1.0
 
 
 def f_relu(x: float) -> float:
-    """Should be found to be ~50% flat"""
+    """f should be flat for x < 0 only, because it is constant there and linear for x > 0"""
     return max(0.0, x) - 0.5
 
 
 def f_exp_1(x: float) -> float:
-    """Should be found to be ~30% flat"""
+    """f should be 0% flat, because its values at neighboring samples can be told apart, even where f is nearly 0"""
     return 10 ** (15 * x)
 
 
 def f_exp_2(x: float) -> float:
-    """Should be found to be ~40-50% flat (rel: x ~< -0.1, abs: x ~< 0)"""
+    """f should be partly flat, because f equals -1.0 up to rounding errors for low x"""
     return (10 ** (20 * x)) - 1.0
+
+
+def f_sinh(x: float) -> float:
+    """f should be 0% flat, although most of its values are nearly 0 compared to its largest value"""
+    return math.sinh(80 * x)
+
+
+def f_step(x: float) -> float:
+    """f should be nearly fully flat"""
+    return math.copysign(0.5, x)
+
+
+def f_step_with_rounding_errors(x: float) -> float:
+    """f should be nearly fully flat, because its plateaus vary only by rounding errors"""
+    return math.copysign(0.5, x) * (math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2)
+
+
+def f_mostly_zero(x: float) -> float:
+    """f should be mostly flat, because it is 0 outside a very narrow range"""
+    if x > 0.995:
+        return 1e6 + x
+    else:
+        return 0.0
+
+
+def f_subnormal_linear(x: float) -> float:
+    """f should be 0% flat, although all its values are subnormal"""
+    return 2e-309 * x
+
+
+def f_subnormal_rounded(x: float) -> float:
+    """f should be fully flat, because its values differ by less than the tolerance for rounding errors"""
+    return 5e-324 * round(4 * x)
 
 
 # ==================================================================================================
@@ -56,11 +90,17 @@ def f_exp_2(x: float) -> float:
     [
         (f_linear, 0.00, 0.01),
         (f_rounded_1, 0.05, 1.00),
-        (f_exp_1, 0.25, 0.35),
-        (f_exp_2, 0.40, 0.55),
+        (f_exp_1, 0.00, 0.00),
+        (f_exp_2, 0.20, 0.30),
+        (f_sinh, 0.00, 0.00),
+        (f_subnormal_linear, 0.00, 0.01),
         (f_relu, 0.45, 0.55),
         (f_rounded_2, 0.90, 1.00),
-        (f_constant, 0.99, 1.00),
+        (f_step, 0.99, 1.00),
+        (f_step_with_rounding_errors, 0.99, 1.00),
+        (f_mostly_zero, 0.99, 1.00),
+        (f_constant, 1.00, 1.00),
+        (f_subnormal_rounded, 1.00, 1.00),
     ],
 )
 def test_function_analyser_flat_intervals(fun: Callable[[float], float], min_score: float, max_score: float):
@@ -128,7 +168,7 @@ def test_function_analyser_flat_intervals_trend_2():
 
     # --- arrange ----------------------
     def get_f_exp(_c: float) -> Callable[[float], float]:
-        # construct function that is more and more flat for x<0 wrt f(1.0)
+        # construct function that equals -1.0 up to rounding errors on a part of x<0 that gets wider as _c increases
         def _f_exp(_x: float) -> float:
             # we expect 10**_c > 1.0
             return (10 ** (_c * _x)) - 1.0
@@ -155,7 +195,7 @@ def test_function_analyser_flat_intervals_trend_2():
     # --- assert -----------------------
     assert is_sorted_with_tolerance(scores, abs_tol=1e-3), "Scores should be non-decreasing"
     assert min(scores) < 1e-3
-    assert max(scores) > 0.4
+    assert max(scores) > 0.2
     assert max(np.diff(scores)) < 0.05, "change should be gradual"
 
 
@@ -193,5 +233,5 @@ def test_function_analyser_flat_intervals_trend_3():
     # --- assert -----------------------
     assert is_sorted_with_tolerance(scores, abs_tol=1e-3), "Scores should be non-decreasing"
     assert min(scores) < 1e-2
-    assert max(scores) > 0.45
+    assert max(scores) > 0.2
     assert max(abs(np.diff(scores))) < 0.1, "change should be gradual"

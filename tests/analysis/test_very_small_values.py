@@ -25,7 +25,7 @@ def _f_oscillating(x: float) -> float:
 
 
 # ==================================================================================================
-#  Smooth sign of the differences between samples
+#  Differences between neighboring samples
 # ==================================================================================================
 def test_extract_all_subnormal_line_completes():
     """extract_all() returns finite values for the linear function 2e-309*x, whose values on [-1, 1] are subnormal."""
@@ -42,7 +42,7 @@ def test_extract_all_subnormal_line_completes():
 @pytest.mark.parametrize("k", [600, 900])
 @pytest.mark.parametrize("fun", [_f_cubic, _f_nearly_flat, _f_oscillating])
 def test_function_properties_unchanged_by_scaling_down(fun: Callable[[float], float], k: int):
-    """A property computed from the smooth sign of the differences between samples is the same for 2**-k*f as for f."""
+    """NON_MONOTONIC and FLAT_INTERVALS are the same for 2**-k*f as for f."""
     # --- arrange ----------------------
     scale = 2.0**-k
 
