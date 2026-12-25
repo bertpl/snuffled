@@ -33,7 +33,6 @@ class Snuffler:
         seed: int,
         n_fun_samples: int = DEFAULT_N_FUN_SAMPLES,
         n_roots: int = DEFAULT_N_ROOTS,
-        rel_tol_scale: float = 10.0,
     ) -> None:
         """Set up the analysis of `fun` on [x_min, x_max].
 
@@ -52,7 +51,7 @@ class Snuffler:
                 floats at the largest of |x_min|, |x_max| and the interval width.
         """
         rng_seed = RngSeed(operator.index(seed))
-        function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots, rel_tol_scale)
+        function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots)
         self.function_sampler = function_sampler
         # the function analysis and the root analysis share 1 sampler, so that the function is sampled around the roots
         # only once

@@ -46,7 +46,6 @@ def test_function_analyser_not_bracketing_ready(fun: Callable[[float], float], e
         dx=1e-9,
         rng_seed=RngSeed(42),
         n_fun_samples=1000,
-        rel_tol_scale=10.0,
     )
     analyser = DiagnosticAnalyser(sampler)
 

@@ -54,7 +54,6 @@ def test_function_analyser_max_zero_width(fun: Callable[[float], float], max_wid
         dx=1e-9,
         rng_seed=RngSeed(42),
         n_fun_samples=1000,
-        rel_tol_scale=10.0,
     )
     analyser = DiagnosticAnalyser(sampler)
 
@@ -95,7 +94,6 @@ def test_max_zero_width_rootless_is_zero(fun: Callable[[float], float]):
         dx=1e-9,
         rng_seed=RngSeed(42),
         n_fun_samples=1000,
-        rel_tol_scale=10.0,
     )
     analyser = DiagnosticAnalyser(sampler)
 

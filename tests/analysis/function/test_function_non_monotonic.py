@@ -23,7 +23,7 @@ def f_quad(x: float) -> float:
     """
     score_up_down_fx       -->   1.0
     score_up_down_x        -->   1.0
-    score_n_up_down_signs  -->  ~0.0
+    score_n_up_down_flips  -->  ~0.0
     """
     return (x * x) - 0.1
 
@@ -32,16 +32,41 @@ def f_lin_quad(x: float) -> float:
     """
     score_up_down_fx       -->   0.25/2.25 = 1/9
     score_up_down_x        -->    0.5/1.5  = 1/3
-    score_n_up_down_signs  -->              ~0.0
+    score_n_up_down_flips  -->              ~0.0
     """
     return x + (x * x) - 0.1
+
+
+def f_step_with_rounding_errors(x: float) -> float:
+    """
+    f is a step from -0.5 to 0.5 at x=0, and only rounding errors make it vary on either side of the step.
+
+    score_up_down_fx       -->  ~0.0
+    score_up_down_x        -->   0.0
+    score_n_up_down_flips  -->   0.0
+    """
+    return math.copysign(0.5, x) * (math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2)
+
+
+def f_mostly_zero(x: float) -> float:
+    """
+    f is 0 on almost the whole interval and never decreases, so each score is 0.
+
+    score_up_down_fx       -->   0.0
+    score_up_down_x        -->   0.0
+    score_n_up_down_flips  -->   0.0
+    """
+    if x > 0.995:
+        return 1e6 + x
+    else:
+        return 0.0
 
 
 def f_sin(x: float) -> float:
     """
     score_up_down_fx       -->   1.0
     score_up_down_x        -->   1.0
-    score_n_up_down_signs  -->  ~0.0
+    score_n_up_down_flips  -->  ~0.0
     """
     return math.sin(x * math.pi)
 
@@ -55,6 +80,8 @@ def f_sin(x: float) -> float:
         (f_quad, 2 / 3, 2 / 3),
         (f_lin_quad, 4 / 27, 4 / 27),
         (f_sin, 2 / 3, 2 / 3),
+        (f_step_with_rounding_errors, 0.0, 0.0),
+        (f_mostly_zero, 0.0, 0.0),
     ],
 )
 def test_function_analyser_non_monotonic(fun: Callable[[float], float], min_score: float, max_score: float):
@@ -67,7 +94,6 @@ def test_function_analyser_non_monotonic(fun: Callable[[float], float], min_scor
         dx=1e-9,
         rng_seed=RngSeed(42),
         n_fun_samples=10000,
-        rel_tol_scale=10.0,
     )
     analyser = new_function_analyser(sampler)
     # --- act --------------------------
@@ -102,7 +128,6 @@ def test_function_analyser_non_monotonic_trend_1():
                 dx=1e-9,
                 rng_seed=RngSeed(42),
                 n_fun_samples=10_000,
-                rel_tol_scale=10.0,
             )
         ).extract_property(FunctionProperty.NON_MONOTONIC)
         for c in [10**e for e in np.linspace(-1, 10, 20)]
@@ -136,7 +161,6 @@ def test_function_analyser_non_monotonic_trend_2():
                 dx=1e-9,
                 rng_seed=RngSeed(42),
                 n_fun_samples=10_000,
-                rel_tol_scale=10.0,
             )
         ).extract_property(FunctionProperty.NON_MONOTONIC)
         for c in [10**e for e in np.linspace(-20, 20, 20)]
@@ -170,7 +194,6 @@ def test_function_analyser_non_monotonic_trend_3():
                 dx=1e-9,
                 rng_seed=RngSeed(42),
                 n_fun_samples=10_000,
-                rel_tol_scale=10.0,
             )
         ).extract_property(FunctionProperty.NON_MONOTONIC)
         for c in [10**e for e in np.linspace(0, 10, 11)]
@@ -212,7 +235,7 @@ def test_score_total_up_down_fx(fx_diff: np.ndarray, expected_result: float):
     [
         (np.array([-1, 1]), 1.0),
         (np.array([-1, -1, 1, 1]), 1.0),
-        (np.array([-1, 0.25, 0.25, 0.25, 0.25]), 1.0),
+        (np.array([-1, 0, 1, 1]), 0.5),
         (np.array([-1, 1, -1, -1, -1]), 0.25),
         (np.array([1, 1, 1, 1, 0, 0, 0]), 0.0),
         (np.array([0, 0, 0, 0, 0, 0, 0]), 0.0),
@@ -235,11 +258,8 @@ def test_score_total_up_down_x(diff_fx_signs: np.ndarray, expected_result: float
         (np.array([-1, -1, 1]), 1.0),
         (np.array([-1, 0, 1]), 1.0),
         (np.array([-1, -1, 1, 1, 1]), 0.5),
-        (np.array([-0.5, 0.5, 0.5]), 0.5),
-        (np.array([-1.0, 0.5, 0.5]), 0.5),
-        (np.array([-1.0, 0.2, 0.5]), 0.5),
-        (np.array([-1.0, 0.1, 0.2]), 0.2),
-        (np.array([-1.0, 0.01, -1.0]), 0.02),
+        (np.array([0, -1, 0, 1, 0]), 0.5),
+        (np.array([-1, 1, -1, 1, -1]), 1.0),
         (np.array([1, 1, 1, 1, 1]), 0.0),
         (np.array([1, 1, 1, 1, 0]), 0.0),
         (np.array([0, 0, 0, 0, 0, 0, 0]), 0.0),
