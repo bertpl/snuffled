@@ -33,7 +33,6 @@ def test_samples_around_root_in_middle():
     samples = _sample_around_single_root(_new_function_sampler(lambda x: 8 * x))
 
     # --- assert -----------------------
-    assert samples.log2_farther_edge_distance_in_dx == pytest.approx(30, abs=1e-6)
     assert np.array_equal(np.floor(samples.log2_distances_in_dx), np.arange(len(samples.log2_distances_in_dx)))
     assert np.all(samples.is_sampled[:, :30])
     assert np.all(samples.is_start_in_interval[:, :30])
@@ -49,7 +48,6 @@ def test_samples_around_root_near_edge():
     samples = _sample_around_single_root(_new_function_sampler(lambda x: x, x_min=-(2.0**-20)))
 
     # --- assert -----------------------
-    assert samples.log2_farther_edge_distance_in_dx == pytest.approx(30, abs=1e-6)
     assert np.sum(samples.is_start_in_interval, axis=1).tolist() == [10, 30]
     assert np.all(np.sum(samples.is_sampled, axis=1) <= [10, 30])
     assert np.all(np.sum(samples.is_sampled, axis=1) >= [9, 29])

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 ### Changed
+- Change every `RootProperty` score to describe only the neighborhood of a root
 
 ### Deprecated
 

@@ -34,7 +34,6 @@ class SamplesAroundRoot:
     # -1074, and is finite, so that differences between 2 logarithms are finite too.
     LOG2_OF_ZERO = -1100.0
 
-    log2_farther_edge_distance_in_dx: float  # distance to the farther interval edge, as log2(distance / dx)
     log2_distances_in_dx: np.ndarray  # one distance per halving, the same on both sides, as log2(distance / dx)
     log2_abs_fx: np.ndarray  # per side: log2(|f|) at each distance; LOG2_OF_ZERO where f is 0 or there is no sample
     is_sampled: np.ndarray  # per side: True where the halving has a sample
@@ -108,8 +107,7 @@ class SamplesAroundRoot:
         edge_distances = np.array([root.x - function_sampler.x_min, function_sampler.x_max - root.x])
         # a side shorter than dx gets the value 0, so that none of its halvings count as inside the interval
         log2_edge_distances_in_dx = np.log2(np.maximum(edge_distances / dx, 1.0))
-        log2_farther_edge_distance_in_dx = float(np.max(log2_edge_distances_in_dx))
-        halvings = np.arange(math.ceil(log2_farther_edge_distance_in_dx))
+        halvings = np.arange(math.ceil(np.max(log2_edge_distances_in_dx)))
 
         # --- distances --------------------------
         # a root's seed depends on the root's own x, so the seed does not change when other roots are added to or
@@ -132,7 +130,6 @@ class SamplesAroundRoot:
             is_sampled[row, : len(side_log2_abs_fx)] = True
 
         return cls(
-            log2_farther_edge_distance_in_dx=log2_farther_edge_distance_in_dx,
             log2_distances_in_dx=log2_distances_in_dx,
             log2_abs_fx=log2_abs_fx,
             is_sampled=is_sampled,

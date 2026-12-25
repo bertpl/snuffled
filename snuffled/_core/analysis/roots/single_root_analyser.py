@@ -3,7 +3,7 @@ from functools import cached_property
 import numpy as np
 
 from snuffled._core.analysis.sampling import SamplesAroundRoot
-from snuffled._core.models import RootProperty, SnuffledRootProperties
+from snuffled._core.models import AnalysisScales, RootProperty, SnuffledRootProperties
 
 # Near a root, |f| grows as distance**p. The exponent p decides how far the root counts as a step or pole:
 # - up to _MAX_STEP_EXPONENT, it counts fully as a step or pole;
@@ -22,8 +22,9 @@ class SingleRootAnalyser:
     The strength of a property, from 0 to 1, says how strongly f shows that property within 1 halving, which is a range
     of distances to the root whose far end is twice its near end.
 
-    A score is the average strength over all halvings. A solver that halves its interval in every iteration passes
-    through each halving once, so the score grows with the number of iterations that the property affects.
+    A score is the average strength over the halvings in the neighborhood of the root, which runs from `dx` to the
+    boundary of `AnalysisScales`. A solver that halves its interval in every iteration passes through each of those
+    halvings once, so the score grows with the number of iterations that the property affects.
 
     Every strength except that of the asymmetry is computed separately for each side of the root.
 
@@ -40,9 +41,10 @@ class SingleRootAnalyser:
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, samples_around_root: SamplesAroundRoot) -> None:
-        """Set up the analysis of 1 root from the samples around it."""
+    def __init__(self, samples_around_root: SamplesAroundRoot, scales: AnalysisScales) -> None:
+        """Set up the analysis of 1 root from the samples around it; `scales` sets the size of its neighborhood."""
         self._samples_around_root = samples_around_root
+        self._scales = scales
 
     # --------------------------------------------------------------------------
     #  Main API
@@ -51,7 +53,7 @@ class SingleRootAnalyser:
         """Return the score of the root for each `RootProperty`.
 
         Each property first gets a strength per halving. Where a halving is irregular, the strengths that follow from
-        its exponent are lowered. The score is the average strength over all halvings.
+        its exponent are lowered. The score is the average strength over the halvings in the neighborhood of the root.
         """
         # the exponent of an irregular halving is unreliable, so the strengths that follow from it are lowered
         irregular_strength = self._irregular_strength_per_halving()
@@ -64,7 +66,7 @@ class SingleRootAnalyser:
             RootProperty.DISCONTINUOUS: regular_weight * self._discontinuous_strength_per_halving(),
             RootProperty.ASYMMETRIC: self._asymmetric_strength_per_halving(),
         }
-        return SnuffledRootProperties([self._average_over_halvings(strengths[prop]) for prop in RootProperty])
+        return SnuffledRootProperties([self._average_over_neighborhood(strengths[prop]) for prop in RootProperty])
 
     # --------------------------------------------------------------------------
     #  Strengths
@@ -140,15 +142,18 @@ class SingleRootAnalyser:
         """Return the degree, from 0 to 1, to which each exponent counts as a step or pole, per side."""
         return np.clip((_MIN_STEEP_EXPONENT - self._exponents) / (_MIN_STEEP_EXPONENT - _MAX_STEP_EXPONENT), 0.0, 1.0)
 
-    def _average_over_halvings(self, strength: np.ndarray) -> float:
-        """Return the average strength over all halvings up to the farther interval edge.
+    def _average_over_neighborhood(self, strength: np.ndarray) -> float:
+        """Return the average strength over the halvings in the neighborhood of the root.
 
         At each halving, the strength is averaged over the sides that lie inside the interval there. A halving without
         a sample, such as one beyond a neighboring root, counts as 0.
         """
         is_start_in_interval = self._samples_around_root.is_start_in_interval
         strength_per_halving = np.sum(strength * is_start_in_interval, axis=0) / np.sum(is_start_in_interval, axis=0)
-        # the sum counts the last halving in full, but the divisor counts only the part of that halving inside the
-        # interval, so the average can exceed 1
-        average = float(np.sum(strength_per_halving)) / self._samples_around_root.log2_farther_edge_distance_in_dx
-        return min(average, 1.0)
+
+        # the neighborhood ends inside a halving, which counts only for its part inside the neighborhood
+        n_halvings = self._scales.n_halvings_below_boundary
+        weights = np.clip(n_halvings - np.arange(len(strength_per_halving)), 0.0, 1.0)
+
+        # rounding can put the average just above 1
+        return min(float(np.sum(weights * strength_per_halving)) / n_halvings, 1.0)
