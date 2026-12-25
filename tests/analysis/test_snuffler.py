@@ -21,7 +21,7 @@ from tests.helpers import noise_from_float, only_with_numba_jit
         lambda x: 1.0 + x * x,  # parabola, no root
         lambda x: x + 5.0,  # monotone, no root in [-1, 1]
         lambda x: 1.0,  # flat constant (needs the discontinuity flat-guard)
-        lambda x: 0.0,  # all zeros (also needs the high-dynamic-range zero-quantile guard)
+        lambda x: 0.0,  # zero everywhere, but without a sign change, so no root is found
     ],
 )
 def test_snuffler_extract_all_rootless(fun: Callable[[float], float]):

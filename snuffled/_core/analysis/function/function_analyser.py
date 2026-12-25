@@ -10,6 +10,7 @@ from snuffled._core.utils.statistics import estimate_sign_flip_frequency
 
 from .helpers_discontinuous import discontinuity_score
 from .helpers_non_monotonic import non_monotonicity_score
+from .helpers_nonlinear import nonlinearity_score
 
 
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
@@ -33,8 +34,8 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
 
     def extract_property(self, prop: str) -> float:
         match prop:
-            case FunctionProperty.HIGH_DYNAMIC_RANGE:
-                return self._extract_high_dynamic_range()
+            case FunctionProperty.NONLINEAR:
+                return self._extract_nonlinear()
             case FunctionProperty.MANY_ZEROES:
                 return self._extract_many_zeroes()
             case FunctionProperty.FLAT_INTERVALS:
@@ -49,30 +50,13 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     # --------------------------------------------------------------------------
     #  Internal methods
     # --------------------------------------------------------------------------
-    def _extract_high_dynamic_range(self) -> float:
-        """Score the dynamic range of the function from the q90/q10 ratio of abs(f(x)) over [x_min, x_max].
-
-        High dynamic range score is calibrated as:
-
-            q90/q10     score
-
-            2^10         0.0     (most 'normal' functions will fall below)
-            2^52         0.5     (= accuracy of 64-bit float)
-            2^94         1.0     (extrapolated from the above)
-
-        :return: score in [0.0, 1.0] indicating to what extent this function exhibits a high dynamic range.
-        """
-        q10 = float(np.quantile(abs(self.function_sampler.fx_values), 0.1))
-        q90 = float(np.quantile(abs(self.function_sampler.fx_values), 0.9))
-        if q10 == 0.0:
-            # q90/q10 is undefined: q90 > 0 means an unbounded range (saturate to 1.0); q90 == 0 means
-            # the function is ~everywhere 0 (no dynamic range at all -> 0.0).
-            if q90 > 0.0:
-                return 1.0
-            else:
-                return 0.0
-        else:
-            return float(np.interp(np.log2(q90 / q10), [10.0, 94.0], [0.0, 1.0], left=0.0, right=1.0))
+    def _extract_nonlinear(self) -> float:
+        """Return the nonlinearity score, computed from the sample grid and the roots of the function sampler."""
+        return nonlinearity_score(
+            x_values=self.function_sampler.x_values,
+            fx_values=self.function_sampler.fx_values,
+            x_roots=np.array([root.x for root in self.function_sampler.roots], dtype=np.float64),
+        )
 
     def _extract_many_zeroes(self) -> float:
         """Score whether the function suffers from a large number of zeroes.

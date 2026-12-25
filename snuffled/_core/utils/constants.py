@@ -14,8 +14,7 @@ SMALLEST_NORMAL_FLOAT = sys.float_info.min
 # f(x) magnitudes are clipped to +/- FX_CLIP at the sampling boundary so +/-inf never reaches the
 # analysis kernels (inf - inf = nan would otherwise poison them). Invariant: FX_CLIP**2 == eps*max,
 # i.e. a squared clipped value sits a full 52-bit mantissa below overflow -- safe under squaring and
-# summation. Far above where high_dynamic_range saturates (q90/q10 = 2**94), so clipping is invisible
-# to that metric for any sane function.
+# summation.
 FX_CLIP = math.sqrt(sys.float_info.max) * math.sqrt(EPS)
 
 # ==================================================================================================
