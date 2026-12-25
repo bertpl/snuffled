@@ -20,17 +20,21 @@ class FunctionProperty(StrEnum):
         - A difference between neighboring samples that is no larger than rounding errors is skipped when the changes of
           direction are counted, but it does count in how far f moves up or down. A function that is constant except for
           rounding errors can therefore score above 0.
-    - HIGH_DYNAMIC_RANGE: how strongly the size of f differs from place to place. The score compares |f| at
-      the 2 ends of random parts of the whole interval, by the number of times that the smaller value has to double to
-      reach the larger one.
-        - The score rises with the average number of doublings over the parts, and approaches 1 for functions such as
-          exp(k*x) with an increasing k.
+    - HIGH_DYNAMIC_RANGE: how much more the size of f differs from place to place than it does for a line. The score
+      compares |f| at the 2 ends of random parts of the whole interval, by the number of times that the smaller value
+      has to double to reach the larger one.
+        - The score is log(D_f / D_line) / log(D_steepest_exp / D_line), limited to values from 0 to 1. Each D is the
+          average number of doublings over the parts, for f and for 2 reference functions.
+        - D_line belongs to a line, and is averaged over all places that its root can have. The score is about 0 for a
+          line.
+        - D_steepest_exp belongs to the steepest exponential that float64 can hold. It grows from 1 at one end of the
+          interval to the largest float at the other end. The score is 1 for that exponential, and also for a function
+          that varies more than it.
         - The widths of the parts are spread evenly on a logarithmic scale, from sqrt(dx * width) up to width, where
-          width is the width of the whole interval.
-        - The score is 0 for a function whose |f| is the same everywhere, such as a step from -1 to 1. A line scores at
-          most about 0.05 if `dx` is at most 1e-6 times the width, and can score higher for a larger `dx`.
+          width is the width of the whole interval. The score hardly depends on `dx`.
+        - The score is 0 for a function whose |f| differs less than that of a line, such as a step from -1 to 1.
         - The score is computed without the roots, so a function without roots can also score above 0.
-        - A part with an end at which f is exactly 0 is skipped. The score is 0 if every part is skipped.
+        - A part with an end at which f is exactly 0 is left out. The score is 0 if every part is left out.
     - DISCONTINUOUS: the share of the total up-and-down movement of f that happens in jumps. The score is 1 for a pure
       step. A very steep part of a continuous function can count as a jump.
     - FLAT_INTERVALS: the share of the pairs of neighboring samples whose 2 values of f can't be told apart, because

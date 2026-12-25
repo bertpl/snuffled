@@ -11,12 +11,6 @@ from snuffled._core.models.root_analysis import Root
 from .helpers_discontinuous import discontinuity_score
 from .helpers_non_monotonic import non_monotonicity_score
 
-# The high dynamic range score is 0.5 if |f| doubles this many times, on average, between the 2 ends of a sub-interval.
-#
-# With this value, a line scores close to 0 unless dx is large compared to the width of the whole interval, and the
-# score still rises gradually for functions whose |f| spans hundreds of doublings.
-_MEAN_N_DOUBLINGS_AT_HALF_SCORE = 16.0
-
 
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     """Extract the function properties of a sampled function.
@@ -62,12 +56,17 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     #  Internal methods
     # --------------------------------------------------------------------------
     def _extract_high_dynamic_range(self) -> float:
-        """Return how strongly |f| differs between the 2 ends of a random sub-interval, as a score in [0, 1)."""
-        # The doublings are averaged before they are turned into a score. If each sub-interval got its own score first,
-        # that score would level off near 1, so a sub-interval with 2000 doublings would count hardly more than one
-        # with 200.
-        mean_n_doublings = self._random_sub_interval_sampler.random_sub_intervals.mean_n_doublings_of_abs_fx
-        return mean_n_doublings / (mean_n_doublings + _MEAN_N_DOUBLINGS_AT_HALF_SCORE)
+        """Return where f lies between a line and the steepest exponential, as a score in [0, 1].
+
+        The scale is logarithmic, because the function evaluations of a sensitive solver grow in proportion to d_f.
+        Equal steps in the score then multiply the evaluations by equal factors.
+        """
+        sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
+        d_f, d_line, d_steepest_exp = sub_intervals.d_f, sub_intervals.d_line, sub_intervals.d_steepest_exp
+        if d_f <= d_line:
+            return 0.0
+
+        return min(math.log(d_f / d_line) / math.log(d_steepest_exp / d_line), 1.0)
 
     def _extract_many_zeroes(self) -> float:
         """Return the `FunctionProperty.MANY_ZEROES` score, averaged also over the passes of `RootSurroundingsSampler`.
