@@ -10,7 +10,7 @@ from snuffled._core.utils.constants import EPS, LARGEST_FLOAT
 from snuffled._core.utils.rng import sample_without_replacement
 from snuffled._core.utils.rng_seed import RngSeed
 from snuffled._core.utils.root_finding import find_odd_root
-from snuffled._core.utils.rounding import are_indistinguishable
+from snuffled._core.utils.rounding_errors import are_indistinguishable
 from snuffled._core.utils.sampling import multi_scale_samples
 from snuffled._core.utils.validation import require_min_n_samples
 
@@ -166,7 +166,7 @@ class FunctionSampler:
     def is_fx_indistinguishable_from_next(self) -> np.ndarray:
         """Each element is True if rounding errors alone can cause the difference between 2 consecutive fx_values.
 
-        The array is 1 shorter than fx_values. `are_indistinguishable` defines how large rounding errors can be.
+        The array is 1 shorter than fx_values. `compute_rounding_tolerances` defines how large rounding errors can be.
         """
         return are_indistinguishable(self.fx_values[:-1], self.fx_values[1:])
 

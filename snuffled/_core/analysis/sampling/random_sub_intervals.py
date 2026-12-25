@@ -1,9 +1,10 @@
 import sys
 from dataclasses import dataclass
+from typing import ClassVar
 
 import numpy as np
 
-from snuffled._core.utils.rounding import are_indistinguishable
+from snuffled._core.utils.rounding_errors import are_indistinguishable
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
@@ -29,6 +30,13 @@ class RandomSubIntervals:
 
     Each array has 1 value per sub-interval.
     """
+
+    # AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES is the `avg_relative_reversal` of random values that all have the same sign
+    # and whose sizes differ enormously. The value at the inner point is equally likely to be the lowest, the middle or
+    # the highest of the 3 values of a sub-interval, so it lies outside the 2 end values in 2 of 3 cases. In those
+    # cases, the relative reversal is almost 1, because one of the 2 compared values is negligibly small next to the
+    # other.
+    AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES: ClassVar[float] = 2 / 3
 
     # x_min and x_max are the ends of the whole interval
     x_min: float
@@ -102,25 +110,28 @@ class RandomSubIntervals:
         """Return the average relative reversal of f, which lies between 0 and 1.
 
         If f at the inner point lies outside the range between the 2 end values, f has reversed its direction. The
-        relative reversal is then |fx_inner - fx_closest_end| / (|fx_inner| + |fx_closest_end|), where fx_closest_end is
-        the end value that differs least from fx_inner. Otherwise, it is 0. It is also 0 if rounding errors alone can
-        cause the difference.
+        relative reversal of a sub-interval is:
+          - |fx_inner - fx_closest_end| / (|fx_inner| + |fx_closest_end|) if f has reversed its direction, where
+            fx_closest_end is the end value that differs least from fx_inner;
+          - 0 if f has not reversed its direction, or if rounding errors alone can cause the difference.
 
         A sub-interval is left out if f has opposite signs at its 2 ends, because it then holds a root or a jump through
-        0. A pole such as 1/x would otherwise count as a reversal: it falls on both sides of its jump, but the jump
-        itself goes up. The average is 0.0 if every sub-interval is left out.
+        0. A pole such as that of 1/x would otherwise count as a reversal, because f falls on both sides of the pole,
+        but jumps up at the pole itself.
+
+        The average is 0.0 if every sub-interval is left out.
         """
         fx_lowest_end = np.minimum(self.fx_left, self.fx_right)
         fx_highest_end = np.maximum(self.fx_left, self.fx_right)
         fx_closest_end = np.where(self.fx_inner > fx_highest_end, fx_highest_end, fx_lowest_end)
-        is_outside_ends = (self.fx_inner < fx_lowest_end) | (self.fx_inner > fx_highest_end)
-        is_reversal = is_outside_ends & ~are_indistinguishable(self.fx_inner, fx_closest_end)
+        is_fx_inner_outside_end_values = (self.fx_inner < fx_lowest_end) | (self.fx_inner > fx_highest_end)
+        is_reversal = is_fx_inner_outside_end_values & ~are_indistinguishable(self.fx_inner, fx_closest_end)
 
         # Both values are divided by the larger |f| of the 2, so that their difference and sum can't overflow. That |f|
         # is above 0, because the 2 values differ.
-        largest_abs_fx = np.maximum(np.abs(self.fx_inner[is_reversal]), np.abs(fx_closest_end[is_reversal]))
-        scaled_fx_inner = self.fx_inner[is_reversal] / largest_abs_fx
-        scaled_fx_closest_end = fx_closest_end[is_reversal] / largest_abs_fx
+        larger_abs_fx = np.maximum(np.abs(self.fx_inner[is_reversal]), np.abs(fx_closest_end[is_reversal]))
+        scaled_fx_inner = self.fx_inner[is_reversal] / larger_abs_fx
+        scaled_fx_closest_end = fx_closest_end[is_reversal] / larger_abs_fx
         relative_reversals = np.zeros(len(self.fx_inner))
         relative_reversals[is_reversal] = np.abs(scaled_fx_inner - scaled_fx_closest_end) / (
             np.abs(scaled_fx_inner) + np.abs(scaled_fx_closest_end)

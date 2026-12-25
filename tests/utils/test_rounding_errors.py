@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from snuffled._core.utils.constants import EPS, LARGEST_FLOAT, SMALLEST_NORMAL_FLOAT
-from snuffled._core.utils.rounding import are_indistinguishable, compute_rounding_tolerances
+from snuffled._core.utils.rounding_errors import are_indistinguishable, compute_rounding_tolerances
 
 
 def test_compute_rounding_tolerances():
@@ -17,7 +17,7 @@ def test_compute_rounding_tolerances():
 
 @pytest.mark.filterwarnings("error::RuntimeWarning")
 @pytest.mark.parametrize(
-    "fx_1, fx_2, expected",
+    "fx_1, fx_2, is_indistinguishable",
     [
         (1.0, 1.0, True),
         (0.0, 0.0, True),
@@ -29,10 +29,10 @@ def test_compute_rounding_tolerances():
         (LARGEST_FLOAT, -LARGEST_FLOAT, False),  # the difference is larger than the largest float
     ],
 )
-def test_are_indistinguishable(fx_1: float, fx_2: float, expected: bool):
-    """2 values can't be told apart if they differ by no more than the sum of their tolerances, in either order."""
+def test_are_indistinguishable(fx_1: float, fx_2: float, is_indistinguishable: bool):
+    """The result is True if 2 values differ by no more than the sum of their tolerances, in either order."""
     # --- act --------------------------
     result = are_indistinguishable(np.array([fx_1, fx_2]), np.array([fx_2, fx_1]))
 
     # --- assert -----------------------
-    assert result.tolist() == [expected, expected]
+    assert result.tolist() == [is_indistinguishable, is_indistinguishable]

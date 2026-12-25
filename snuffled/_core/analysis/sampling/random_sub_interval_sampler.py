@@ -65,9 +65,9 @@ class RandomSubIntervalSampler:
         x_right = np.minimum(x_left + widths, x_max)
 
         # --- inner points -----------------------
-        relative_inner_places = np.array([rand_float64(self._rng_state) for _ in range(n_sub_intervals)])
+        relative_places_in_sub_interval = np.array([rand_float64(self._rng_state) for _ in range(n_sub_intervals)])
         # rounding can put an inner point just outside its sub-interval
-        x_inner = np.minimum(x_left + (x_right - x_left) * relative_inner_places, x_right)
+        x_inner = np.minimum(x_left + (x_right - x_left) * relative_places_in_sub_interval, x_right)
 
         # --- samples ----------------------------
         return RandomSubIntervals(

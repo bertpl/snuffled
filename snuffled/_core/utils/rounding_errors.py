@@ -26,7 +26,7 @@ def are_indistinguishable(fx_values_1: np.ndarray, fx_values_2: np.ndarray) -> n
 def compute_rounding_tolerances(fx_values: np.ndarray) -> np.ndarray:
     """Return the size of the rounding error that each value of f may have.
 
-    The size is _FX_REL_ROUNDING_TOLERANCE * |f(x)|. An |f(x)| below SMALLEST_NORMAL_FLOAT is first raised to
+    The size is _FX_REL_ROUNDING_TOLERANCE * |f(x)|. An |f(x)| below SMALLEST_NORMAL_FLOAT is first replaced by
     SMALLEST_NORMAL_FLOAT: for such small values, the float spacing stops shrinking, while
     _FX_REL_ROUNDING_TOLERANCE * |f(x)| keeps shrinking and rounds to 0 for most subnormal values.
     """
