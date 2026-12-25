@@ -9,11 +9,13 @@ class RandomSubIntervals:
     """`RandomSubIntervals` holds random parts of the whole interval, and the values of f at the 2 ends of each part.
 
     The number of doublings of a sub-interval says how many times the smaller |f| at its 2 ends has to double to reach
-    the larger one. `d_f` is the average of that number over the sub-intervals.
+    the larger one. The prefix `d_avg_` stands for the average number of doublings over the sub-intervals:
+      - `d_avg_f` is that average for f.
+      - `d_avg_line` is that average for a straight line.
+      - `d_avg_steepest_exp` is that average for the steepest exponential that starts at 1 and stays within the range of
+        float64.
 
-    `d_line` and `d_steepest_exp` are the same average for 2 reference functions on the same sub-intervals, so that
-    `d_f` can be compared with them. The reference functions are a straight line, and the steepest exponential that
-    starts at 1 and stays within the range of float64.
+    The line and the exponential are reference functions, with which f can be compared on the same sub-intervals.
 
     A sub-interval with an end at which f is exactly 0 is left out of all 3 averages, because its number of doublings is
     infinite. The averages are 0.0 if every sub-interval is left out.
@@ -33,7 +35,7 @@ class RandomSubIntervals:
     #  Main API
     # --------------------------------------------------------------------------
     @property
-    def d_f(self) -> float:
+    def d_avg_f(self) -> float:
         """Return the average number of doublings of f."""
         # log2(0) gives a warning and an infinite value, but the sub-intervals with such an end are left out below
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -41,7 +43,7 @@ class RandomSubIntervals:
         return self._average_where_f_is_nonzero(n_doublings)
 
     @property
-    def d_line(self) -> float:
+    def d_avg_line(self) -> float:
         """Return the average number of doublings of a straight line, averaged also over all places of its root.
 
         The number of doublings of a line depends on where its root lies, so no single line can be the reference for
@@ -74,7 +76,7 @@ class RandomSubIntervals:
         return self._average_where_f_is_nonzero(n_doublings)
 
     @property
-    def d_steepest_exp(self) -> float:
+    def d_avg_steepest_exp(self) -> float:
         """Return the average number of doublings of the steepest exponential that starts at 1 and fits in float64.
 
         That exponential grows from 1 at x_min to the largest float at x_max, which takes `sys.float_info.max_exp`

@@ -65,13 +65,16 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         doublings of f, so equal steps in the score multiply the evaluations by equal factors.
         """
         sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
-        d_f, d_line, d_steepest_exp = sub_intervals.d_f, sub_intervals.d_line, sub_intervals.d_steepest_exp
+        d_avg_f = sub_intervals.d_avg_f
+        d_avg_line = sub_intervals.d_avg_line
+        d_avg_steepest_exp = sub_intervals.d_avg_steepest_exp
+
         # <= also returns 0 if every sub-interval is left out: all 3 averages are then 0, and the division below would
         # fail
-        if d_f <= d_line:
+        if d_avg_f <= d_avg_line:
             return 0.0
 
-        return min(math.log(d_f / d_line) / math.log(d_steepest_exp / d_line), 1.0)
+        return min(math.log(d_avg_f / d_avg_line) / math.log(d_avg_steepest_exp / d_avg_line), 1.0)
 
     def _extract_many_zeroes(self) -> float:
         """Return the `FunctionProperty.MANY_ZEROES` score, averaged also over the passes of `RootSurroundingsSampler`.

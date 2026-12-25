@@ -23,16 +23,16 @@ class FunctionProperty(StrEnum):
     - HIGH_DYNAMIC_RANGE: how much more the size of f differs from place to place than it does for a line. The score
       compares |f| at the 2 ends of random parts of the whole interval, by the number of times that the smaller value
       has to double to reach the larger one.
-        - The score is log(D_f / D_line) / log(D_steepest_exp / D_line), limited to values from 0 to 1. Each D is an
-          average number of doublings over the parts:
-            - D_f is the average for f.
-            - D_line is the average for a line, taken also over all places of its root in the interval. The score is
-              about 0 for a line.
-            - D_steepest_exp is the average for the steepest exponential that starts at 1 and stays within the range of
-              float64. It grows from 1 at one end of the interval to the largest float at the other end. The score is 1
-              if D_f is at least D_steepest_exp.
+        - The score is log(d_avg_f / d_avg_line) / log(d_avg_steepest_exp / d_avg_line), limited to values from 0 to 1.
+          The prefix d_avg_ stands for the average number of doublings over the parts:
+            - d_avg_f is that average for f.
+            - d_avg_line is that average for a line, taken also over all places of its root in the interval. The score
+              is about 0 for a line.
+            - d_avg_steepest_exp is that average for the steepest exponential that starts at 1 and stays within the
+              range of float64. It grows from 1 at one end of the interval to the largest float at the other end. The
+              score is 1 if d_avg_f is at least d_avg_steepest_exp.
         - The steepest exponential itself scores below 1, because |f| is limited to `FX_CLIP`, which is far below the
-          largest float, before D_f is calculated.
+          largest float, before d_avg_f is calculated.
         - The widths of the parts are spread evenly on a logarithmic scale, from sqrt(dx * width) up to width, where
           width is the width of the whole interval. The score hardly depends on `dx`.
         - The score is 0 for a function whose |f| differs less than that of a line, such as a step from -1 to 1.
