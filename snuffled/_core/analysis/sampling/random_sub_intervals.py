@@ -1,12 +1,17 @@
 import sys
 from dataclasses import dataclass
+from typing import ClassVar
 
 import numpy as np
+
+from snuffled._core.utils.rounding_errors import are_indistinguishable
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
 class RandomSubIntervals:
-    """`RandomSubIntervals` holds random parts of the whole interval, and the values of f at the 2 ends of each part.
+    """`RandomSubIntervals` holds random sub-intervals of the whole interval, and f at 3 points of each sub-interval.
+
+    The 3 points are the 2 ends of a sub-interval and its inner point, which lies at a random place between them.
 
     The number of doublings of a sub-interval says how many times the smaller |f| at its 2 ends has to double to reach
     the larger one. The prefix `d_avg_` stands for the average number of doublings over the sub-intervals:
@@ -20,16 +25,30 @@ class RandomSubIntervals:
     A sub-interval with an end at which f is exactly 0 is left out of all 3 averages, because its number of doublings is
     infinite. The averages are 0.0 if every sub-interval is left out.
 
+    The relative reversal of a sub-interval says how far f moves in one direction and then back, compared to the size of
+    f. `avg_relative_reversal` is the average over the sub-intervals, except those where f has opposite signs at the 2
+    ends.
+
     Each array has 1 value per sub-interval.
     """
+
+    # AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES is the `avg_relative_reversal` of random values that all have the same sign
+    # and whose sizes differ enormously. This average is the product of 2 factors:
+    #   - The value at the inner point lies outside the 2 end values in 2 of 3 cases, because it is equally likely to be
+    #     the lowest, the middle or the highest of the 3 values of a sub-interval.
+    #   - The relative reversal is almost 1 in those cases: it is the difference between the inner value and the closest
+    #     end value, divided by the sum of their sizes, and one of these 2 values is negligibly small next to the other.
+    AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES: ClassVar[float] = 2 / 3
 
     # x_min and x_max are the ends of the whole interval
     x_min: float
     x_max: float
     x_left: np.ndarray
     x_right: np.ndarray
+    x_inner: np.ndarray
     fx_left: np.ndarray
     fx_right: np.ndarray
+    fx_inner: np.ndarray
 
     # --------------------------------------------------------------------------
     #  Main API
@@ -87,6 +106,44 @@ class RandomSubIntervals:
         """
         relative_widths = (self.x_right - self.x_left) / (self.x_max - self.x_min)
         return self._average_where_f_is_nonzero(sys.float_info.max_exp * relative_widths)
+
+    @property
+    def avg_relative_reversal(self) -> float:
+        """Return the average relative reversal of f, which lies between 0 and 1.
+
+        If f at the inner point lies outside the range between the 2 end values, f has reversed its direction. The
+        relative reversal of a sub-interval is:
+          - |fx_inner - fx_closest_end| / (|fx_inner| + |fx_closest_end|) if f has reversed its direction, where
+            fx_closest_end is the end value that differs least from fx_inner;
+          - 0 if f has not reversed its direction, or if rounding errors alone can cause the difference.
+
+        A sub-interval is left out if f has opposite signs at its 2 ends, because it then holds a root or a jump through
+        0. Otherwise, the jump of 1/x at its pole would count as a reversal, although 1/x only decreases on each side of
+        the pole.
+
+        The average is 0.0 if every sub-interval is left out.
+        """
+        fx_lowest_end = np.minimum(self.fx_left, self.fx_right)
+        fx_highest_end = np.maximum(self.fx_left, self.fx_right)
+        fx_closest_end = np.where(self.fx_inner > fx_highest_end, fx_highest_end, fx_lowest_end)
+        is_fx_inner_outside_end_values = (self.fx_inner < fx_lowest_end) | (self.fx_inner > fx_highest_end)
+        is_reversal = is_fx_inner_outside_end_values & ~are_indistinguishable(self.fx_inner, fx_closest_end)
+
+        # Both values are divided by the larger |f| of the 2, so that their difference and sum can't overflow. That |f|
+        # is above 0, because the 2 values differ.
+        larger_abs_fx = np.maximum(np.abs(self.fx_inner[is_reversal]), np.abs(fx_closest_end[is_reversal]))
+        scaled_fx_inner = self.fx_inner[is_reversal] / larger_abs_fx
+        scaled_fx_closest_end = fx_closest_end[is_reversal] / larger_abs_fx
+        relative_reversals = np.zeros(len(self.fx_inner))
+        relative_reversals[is_reversal] = np.abs(scaled_fx_inner - scaled_fx_closest_end) / (
+            np.abs(scaled_fx_inner) + np.abs(scaled_fx_closest_end)
+        )
+
+        has_opposite_signs_at_ends = (fx_lowest_end < 0.0) & (fx_highest_end > 0.0)
+        if np.all(has_opposite_signs_at_ends):
+            return 0.0
+        else:
+            return float(np.mean(relative_reversals[~has_opposite_signs_at_ends]))
 
     # --------------------------------------------------------------------------
     #  Helpers

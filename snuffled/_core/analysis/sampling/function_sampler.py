@@ -6,16 +6,13 @@ from typing import overload
 import numpy as np
 
 from snuffled._core.models.root_analysis import Root
-from snuffled._core.utils.constants import EPS, LARGEST_FLOAT, SMALLEST_NORMAL_FLOAT
+from snuffled._core.utils.constants import EPS, LARGEST_FLOAT
 from snuffled._core.utils.rng import sample_without_replacement
 from snuffled._core.utils.rng_seed import RngSeed
 from snuffled._core.utils.root_finding import find_odd_root
+from snuffled._core.utils.rounding_errors import are_indistinguishable
 from snuffled._core.utils.sampling import multi_scale_samples
 from snuffled._core.utils.validation import require_min_n_samples
-
-# The rounding error of an f(x)-value is taken to be at most this share of |f(x)|. The computation of f(x) usually
-# rounds several times, by up to 0.5 * EPS each time, so this share leaves room for about 20 such errors.
-_FX_REL_ROUNDING_TOLERANCE = 10.0 * EPS
 
 
 class FunctionSampler:
@@ -165,32 +162,13 @@ class FunctionSampler:
     # --------------------------------------------------------------------------
     #  Specialized - Rounding errors
     # --------------------------------------------------------------------------
-    @cached_property
-    def fx_rounding_tolerances(self) -> np.ndarray:
-        """Each element is the size of the rounding error that the corresponding entry of fx_values may have.
-
-        The size is _FX_REL_ROUNDING_TOLERANCE * |f(x)|. An |f(x)| below SMALLEST_NORMAL_FLOAT is first raised to
-        SMALLEST_NORMAL_FLOAT: for such small values, the float spacing stops shrinking, while
-        _FX_REL_ROUNDING_TOLERANCE * |f(x)| keeps shrinking and rounds to 0 for most subnormal values.
-        """
-        return _FX_REL_ROUNDING_TOLERANCE * np.maximum(np.abs(self.fx_values), SMALLEST_NORMAL_FLOAT)
-
     @property
     def is_fx_indistinguishable_from_next(self) -> np.ndarray:
-        """Each element is True if 2 consecutive fx_values can't be told apart; the array is 1 shorter than fx_values.
+        """Each element is True if rounding errors alone can cause the difference between 2 consecutive fx_values.
 
-        Values can't be told apart if they differ by no more than the sum of their `fx_rounding_tolerances`, because
-        rounding errors alone can cause such a difference.
+        The array is 1 shorter than fx_values. `compute_rounding_tolerances` defines how large rounding errors can be.
         """
-        return np.abs(self._fx_diff_values) <= self.fx_rounding_tolerances[:-1] + self.fx_rounding_tolerances[1:]
-
-    @property
-    def fx_diff_signs(self) -> np.ndarray:
-        """Each element is the sign of the difference between 2 consecutive fx_values, or 0 if they can't be told apart.
-
-        `is_fx_indistinguishable_from_next` defines which values can't be told apart.
-        """
-        return np.where(self.is_fx_indistinguishable_from_next, 0.0, np.sign(self._fx_diff_values))
+        return are_indistinguishable(self.fx_values[:-1], self.fx_values[1:])
 
     # --------------------------------------------------------------------------
     #  Specialized - Roots
@@ -236,17 +214,6 @@ class FunctionSampler:
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
-    @cached_property
-    def _fx_diff_values(self) -> np.ndarray:
-        """Each element is the difference between 2 consecutive fx_values, so the array is 1 shorter than fx_values.
-
-        An element is +-inf if the difference is larger than the largest float.
-        """
-        # The overflow warning is ignored, because an infinite difference still has the right sign, and its size still
-        # exceeds the fx_rounding_tolerances, so that it isn't mistaken for a rounding error.
-        with np.errstate(over="ignore"):
-            return np.diff(self.fx_values)
-
     @cached_property
     def _analyzed_interval_indices(self) -> list[int]:
         """Return the indices of the root intervals in which `roots` searches, in increasing order.

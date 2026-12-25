@@ -5,7 +5,7 @@ import numpy as np
 
 from snuffled._core.analysis.sampling import FunctionSampler
 
-from .helpers_movement_shares import compute_signed_movement_shares
+from .helpers_movement_shares import compute_movement_shares
 
 
 # ==================================================================================================
@@ -151,7 +151,7 @@ def compute_discontinuity_score_from_intervals(x_values: np.ndarray, fx_values: 
     # --- init -----------------------------------
     dx_values = np.diff(x_values)
     dx_total = x_values[-1] - x_values[0]
-    dfx_rel_values = np.abs(compute_signed_movement_shares(fx_values))  # dfx_i / dfx_total
+    dfx_rel_values = compute_movement_shares(fx_values)  # dfx_i / dfx_total
 
     if np.max(dfx_rel_values) == 0.0:
         return 0.0  # constant function cannot have discontinuities
@@ -274,7 +274,7 @@ def compute_resampling_scores(
         (n-1,)-sized array of scores, one per interval.
     """
     dx_values = np.diff(x_values)
-    dfx_rel_values = np.abs(compute_signed_movement_shares(fx_values))
+    dfx_rel_values = compute_movement_shares(fx_values)
 
     scores = np.zeros(len(dx_values), dtype=np.float64)
     for i in range(len(dx_values)):

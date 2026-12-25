@@ -6,11 +6,11 @@ import numpy as np
 
 # This function is not a method of FunctionAnalyser, because numba cannot compile methods.
 @numba.njit
-def compute_signed_movement_shares(fx_values: np.ndarray) -> np.ndarray:
-    """Return each difference between 2 consecutive values of f, divided by the total up-and-down movement of f.
+def compute_movement_shares(fx_values: np.ndarray) -> np.ndarray:
+    """Return the size of each difference between 2 consecutive values of f, divided by the total movement of f.
 
-    The total movement is the sum of the sizes of all differences, so the sizes of the returned shares add up to 1. A
-    share is negative where f moves down. Every share is 0 if all values are equal.
+    The total movement is the sum of the sizes of all differences, so the returned shares add up to 1. Every share is 0
+    if all values are equal.
 
     The shares are correct for any finite values, whereas the differences or their sum can overflow for values close to
     the largest float.
@@ -37,8 +37,8 @@ def compute_signed_movement_shares(fx_values: np.ndarray) -> np.ndarray:
     shares = np.empty(len(fx_values) - 1, dtype=np.float64)
     total_movement = 0.0
     for i in range(len(shares)):
-        shares[i] = fx_values[i + 1] * scale - fx_values[i] * scale
-        total_movement += abs(shares[i])
+        shares[i] = abs(fx_values[i + 1] * scale - fx_values[i] * scale)
+        total_movement += shares[i]
     if total_movement > 0.0:
         for i in range(len(shares)):
             shares[i] /= total_movement

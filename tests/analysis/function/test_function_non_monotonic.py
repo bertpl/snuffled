@@ -1,275 +1,122 @@
 import math
 from collections.abc import Callable
 
-import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.function.helpers_non_monotonic import (
-    non_monotonicity_score_n_up_down_flips,
-    non_monotonicity_score_up_down_fx,
-    non_monotonicity_score_up_down_x,
-)
 from snuffled._core.models import FunctionProperty
 from snuffled._core.utils.rng_seed import RngSeed
 from tests.analysis.helpers import new_function_analyser
-from tests.helpers import is_sorted_with_tolerance, noise_from_float
+from tests.helpers import noise_from_float
 
 
-# ==================================================================================================
-#  Test functions     (for x-range [-1,1])
-# ==================================================================================================
-def f_quad(x: float) -> float:
-    """
-    score_up_down_fx       -->   1.0
-    score_up_down_x        -->   1.0
-    score_n_up_down_flips  -->  ~0.0
-    """
-    return (x * x) - 0.1
-
-
-def f_lin_quad(x: float) -> float:
-    """
-    score_up_down_fx       -->   0.25/2.25 = 1/9
-    score_up_down_x        -->    0.5/1.5  = 1/3
-    score_n_up_down_flips  -->              ~0.0
-    """
-    return x + (x * x) - 0.1
-
-
-def f_step_with_rounding_errors(x: float) -> float:
-    """
-    f is a step from -0.5 to 0.5 at x=0, and only rounding errors make it vary on either side of the step.
-
-    score_up_down_fx       -->  ~0.0
-    score_up_down_x        -->   0.0
-    score_n_up_down_flips  -->   0.0
-    """
-    return math.copysign(0.5, x) * (math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2)
-
-
-def f_mostly_zero(x: float) -> float:
-    """
-    f is 0 on almost the whole interval and never decreases, so each score is 0.
-
-    score_up_down_fx       -->   0.0
-    score_up_down_x        -->   0.0
-    score_n_up_down_flips  -->   0.0
-    """
-    if x > 0.995:
-        return 1e6 + x
-    else:
-        return 0.0
-
-
-def f_sin(x: float) -> float:
-    """
-    score_up_down_fx       -->   1.0
-    score_up_down_x        -->   1.0
-    score_n_up_down_flips  -->  ~0.0
-    """
-    return math.sin(x * math.pi)
-
-
-# ==================================================================================================
-#  Tests - Simple cases
-# ==================================================================================================
-@pytest.mark.parametrize(
-    "fun, min_score, max_score",
-    [
-        (f_quad, 2 / 3, 2 / 3),
-        (f_lin_quad, 4 / 27, 4 / 27),
-        (f_sin, 2 / 3, 2 / 3),
-        (f_step_with_rounding_errors, 0.0, 0.0),
-        (f_mostly_zero, 0.0, 0.0),
-    ],
-)
-def test_function_analyser_non_monotonic(fun: Callable[[float], float], min_score: float, max_score: float):
-    # --- arrange ----------------------
-    sampler = FunctionSampler(
-        n_roots=100,
-        fun=fun,
-        x_min=-1.0,
-        x_max=1.0,
-        dx=1e-9,
-        rng_seed=RngSeed(42),
-        n_fun_samples=10000,
+def _compute_score(fun: Callable[[float], float], *, dx: float = 1e-9, n_fun_samples: int = 10_000) -> float:
+    """Return the `NON_MONOTONIC` score of `fun` on [-1, 1]."""
+    function_sampler = FunctionSampler(
+        fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(42), n_fun_samples=n_fun_samples, n_roots=100
     )
-    analyser = new_function_analyser(sampler)
-    # --- act --------------------------
-    non_monotonic_score = analyser.extract_property(FunctionProperty.NON_MONOTONIC)
-
-    # --- assert -----------------------
-    assert min_score - 0.05 <= non_monotonic_score <= max_score + 0.05
+    return new_function_analyser(function_sampler).extract_property(FunctionProperty.NON_MONOTONIC)
 
 
-# ==================================================================================================
-#  Tests - Trends
-# ==================================================================================================
-def test_function_analyser_non_monotonic_trend_1():
-    """If non-monotonicity becomes more pronounced in y-direction, scores should increase"""
-
-    # --- arrange ----------------------
-    def get_f_lin_quad(_c: float) -> Callable[[float], float]:
-        # construct function with f(-1)=-1 and f(1)=1, f(0)=c
-        def _f_lin_quad(_x: float) -> float:
-            return _x + _c * (_x + 1) * (1 - _x)
-
-        return _f_lin_quad
-
-    # --- act --------------------------
-    scores = [
-        new_function_analyser(
-            FunctionSampler(
-                n_roots=100,
-                fun=get_f_lin_quad(c),
-                x_min=-1.0,
-                x_max=1.0,
-                dx=1e-9,
-                rng_seed=RngSeed(42),
-                n_fun_samples=10_000,
-            )
-        ).extract_property(FunctionProperty.NON_MONOTONIC)
-        for c in [10**e for e in np.linspace(-1, 10, 20)]
-    ]
-
-    # --- assert -----------------------
-    assert is_sorted_with_tolerance(scores, abs_tol=1e-3)
-    assert min(scores) == 0.0
-    assert max(scores) > 0.60  # 2 of 3 scores will max out in the end
-
-
-def test_function_analyser_non_monotonic_trend_2():
-    """Increasing noise will increase score"""
-
-    # --- arrange ----------------------
-    def get_f_exp_noisy(_c: float) -> Callable[[float], float]:
-        # construct strongly exponential function with noise of magnitude _c
-        def _f_exp_noisy(_x: float) -> float:
-            return -2 + math.exp(20 * _x) + _c * noise_from_float(_x)
-
-        return _f_exp_noisy
-
-    # --- act --------------------------
-    scores = [
-        new_function_analyser(
-            FunctionSampler(
-                n_roots=100,
-                fun=get_f_exp_noisy(c),
-                x_min=-1.0,
-                x_max=1.0,
-                dx=1e-9,
-                rng_seed=RngSeed(42),
-                n_fun_samples=10_000,
-            )
-        ).extract_property(FunctionProperty.NON_MONOTONIC)
-        for c in [10**e for e in np.linspace(-20, 20, 20)]
-    ]
-
-    # --- assert -----------------------
-    assert is_sorted_with_tolerance(scores, abs_tol=1e-3)
-    assert min(scores) == 0.0
-    assert max(scores) > 0.95
-
-
-def test_function_analyser_non_monotonic_trend_3():
-    """Increasing number of wobbles will increase score"""
-
-    # --- arrange ----------------------
-    def get_f_lin_cos(_c: float) -> Callable[[float], float]:
-        # construct linear function with smaller amplitude cosine superimposed, with varying frequency
-        def _f_lin_cos(_x: float) -> float:
-            return 10 * _x + math.cos(_c * _x)
-
-        return _f_lin_cos
-
-    # --- act --------------------------
-    scores = [
-        new_function_analyser(
-            FunctionSampler(
-                n_roots=100,
-                fun=get_f_lin_cos(c * math.pi),
-                x_min=-1.0,
-                x_max=1.0,
-                dx=1e-9,
-                rng_seed=RngSeed(42),
-                n_fun_samples=10_000,
-            )
-        ).extract_property(FunctionProperty.NON_MONOTONIC)
-        for c in [10**e for e in np.linspace(0, 10, 11)]
-    ]
-
-    # --- assert -----------------------
-    assert is_sorted_with_tolerance(scores, abs_tol=0.1)  # large tol. as n_up_down_flips score is quite stochastic
-    assert min(scores) == 0.0
-    assert max(scores) > 0.95
+def _f_with_reversals(x: float, *, depth: float, frequency: float) -> float:
+    """Return tanh(x), which has 1 root at x = 0, with its size reduced by a share that varies between 0 and `depth`."""
+    return (1 - depth * math.sin(frequency * x) ** 2) * math.tanh(x)
 
 
 # ==================================================================================================
-#  Tests - Helpers
+#  Functions with a known answer
 # ==================================================================================================
+@pytest.mark.parametrize("dx", [1e-14, 1e-9, 1e-4])
 @pytest.mark.parametrize(
-    "fx_diff, expected_result",
+    "fun",
     [
-        (np.array([-10, 10]), 1.0),
-        (np.array([-1, -1, 1, 1]), 1.0),
-        (np.array([-1, 0.25, 0.25, 0.25, 0.25]), 1.0),
-        (np.array([-1, 1, -1, -1, -1]), 0.25),
-        (np.array([-1, 10, -1, -1, -1]), 0.4),
-        (np.array([1, 1, 1, 1, 0, 0, 0]), 0.0),
-        (np.array([0, 0, 0, 0, 0, 0, 0]), 0.0),
+        # f only rises or only falls
+        lambda x: 7 * (x - 0.3),
+        lambda x: math.exp(-300 * x) - 1,
+        lambda x: math.copysign(abs(x) ** 0.1, x),
+        lambda x: math.floor(20 * x) + 0.5,
+        lambda x: 1e6 + x if x > 0.995 else 0.0,
+        # f only varies by rounding errors
+        lambda x: math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2,
+        # f is a step, and otherwise only varies by rounding errors
+        lambda x: math.copysign(0.5, x) * (math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2),
+        # f falls on both sides of a pole
+        lambda x: 1 / (x - 0.1) if x != 0.1 else math.inf,
+        # f is 0 nearly everywhere
+        lambda x: 1.0 if x == 0.0 else 0.0,
     ],
 )
-def test_score_total_up_down_fx(fx_diff: np.ndarray, expected_result: float):
-    # --- act --------------------------
-    score_1 = non_monotonicity_score_up_down_fx(fx_diff)
-    score_2 = non_monotonicity_score_up_down_fx(-fx_diff)
-
-    # --- assert -----------------------
-    assert score_1 == score_2
-    assert score_1 == pytest.approx(expected_result, rel=1e-15, abs=1e-15)
+def test_function_analyser_non_monotonic_is_zero(fun: Callable[[float], float], dx: float):
+    """The score is 0 if f never reverses direction, except by rounding errors, at a pole or at a single point."""
+    # --- act / assert -----------------
+    assert _compute_score(fun, dx=dx) == 0.0
 
 
 @pytest.mark.parametrize(
-    "diff_fx_signs, expected_result",
+    "fun, expected_score",
     [
-        (np.array([-1, 1]), 1.0),
-        (np.array([-1, -1, 1, 1]), 1.0),
-        (np.array([-1, 0, 1, 1]), 0.5),
-        (np.array([-1, 1, -1, -1, -1]), 0.25),
-        (np.array([1, 1, 1, 1, 0, 0, 0]), 0.0),
-        (np.array([0, 0, 0, 0, 0, 0, 0]), 0.0),
+        (lambda x: x * (1 + 0.01 * noise_from_float(x)), 0.04),
+        (lambda x: x * (1 + 0.1 * math.sin(60 * x)), 0.05),
+        (lambda x: x * (1 + 0.9 * math.sin(60 * x)), 0.31),
+        (lambda x: x * (1 + 0.9 * math.sin(1e5 * x)), 0.55),
+        (lambda x: 2.0 ** (500 * noise_from_float(x)), 1.0),
+        # a single narrow dip gives a low score, even if f falls to nearly 0 in it
+        (lambda x: 2 + x - 2.4 * math.exp(-(((x - 0.4) / 0.01) ** 2)), 0.07),
     ],
 )
-def test_score_total_up_down_x(diff_fx_signs: np.ndarray, expected_result: float):
-    # --- act --------------------------
-    score_1 = non_monotonicity_score_up_down_x(diff_fx_signs)
-    score_2 = non_monotonicity_score_up_down_x(-diff_fx_signs)
-
-    # --- assert -----------------------
-    assert score_1 == score_2
-    assert score_1 == pytest.approx(expected_result, rel=1e-15, abs=1e-15)
+def test_function_analyser_non_monotonic_known_answers(fun: Callable[[float], float], expected_score: float):
+    """The score matches its known value."""
+    # --- act / assert -----------------
+    assert _compute_score(fun) == pytest.approx(expected_score, abs=0.03)
 
 
+# ==================================================================================================
+#  Trends
+# ==================================================================================================
 @pytest.mark.parametrize(
-    "diff_fx_signs, expected_result",
+    "kwargs_per_function, max_first_score, min_last_score",
     [
-        (np.array([-1, 1]), 1.0),
-        (np.array([-1, -1, 1]), 1.0),
-        (np.array([-1, 0, 1]), 1.0),
-        (np.array([-1, -1, 1, 1, 1]), 0.5),
-        (np.array([0, -1, 0, 1, 0]), 0.5),
-        (np.array([-1, 1, -1, 1, -1]), 1.0),
-        (np.array([1, 1, 1, 1, 1]), 0.0),
-        (np.array([1, 1, 1, 1, 0]), 0.0),
-        (np.array([0, 0, 0, 0, 0, 0, 0]), 0.0),
+        # f falls back further
+        ([{"depth": d, "frequency": 100} for d in (0.03, 0.1, 0.3, 0.6, 0.9)], 0.03, 0.3),
+        # f reverses direction more often
+        ([{"depth": 0.9, "frequency": k} for k in (1, 10, 100, 1e3, 1e4)], 0.05, 0.45),
     ],
 )
-def test_score_n_up_down_flips(diff_fx_signs: np.ndarray, expected_result: float):
+def test_function_analyser_non_monotonic_rises_with_reversals(
+    kwargs_per_function: list[dict[str, float]], max_first_score: float, min_last_score: float
+):
+    """The score rises if f falls back further, and if it reverses direction more often."""
     # --- act --------------------------
-    score_1 = non_monotonicity_score_n_up_down_flips(diff_fx_signs)
-    score_2 = non_monotonicity_score_n_up_down_flips(-diff_fx_signs)
+    scores = [_compute_score(lambda x, kwargs=kwargs: _f_with_reversals(x, **kwargs)) for kwargs in kwargs_per_function]
 
     # --- assert -----------------------
-    assert score_1 == score_2
-    assert score_1 == pytest.approx(expected_result, rel=1e-15, abs=1e-15)
+    assert scores == sorted(scores)
+    assert scores[0] < max_first_score
+    assert scores[-1] > min_last_score
+
+
+# ==================================================================================================
+#  Invariances
+# ==================================================================================================
+# the factors are powers of 2, because multiplying by them adds no rounding errors to f(x)
+@pytest.mark.parametrize("scale", [-1.0, 2.0**-900, 2.0**900])
+def test_function_analyser_non_monotonic_unchanged_by_scaling(scale: float):
+    """The score is the same if f is negated, or multiplied by a power of 2."""
+    # --- act --------------------------
+    score = _compute_score(lambda x: _f_with_reversals(x, depth=0.9, frequency=100))
+    score_of_scaled_f = _compute_score(lambda x: scale * _f_with_reversals(x, depth=0.9, frequency=100))
+
+    # --- assert -----------------------
+    assert score_of_scaled_f == pytest.approx(score, rel=1e-12)
+
+
+@pytest.mark.parametrize("n_fun_samples", [3000, 30_000])
+def test_function_analyser_non_monotonic_hardly_changed_by_number_of_samples(n_fun_samples: int):
+    """The score of a function with noise hardly depends on the number of samples."""
+
+    # --- arrange ----------------------
+    def fun(x: float) -> float:
+        return x * (1 + 0.1 * noise_from_float(x))
+
+    # --- act / assert -----------------
+    assert _compute_score(fun, n_fun_samples=n_fun_samples) == pytest.approx(_compute_score(fun), abs=0.02)

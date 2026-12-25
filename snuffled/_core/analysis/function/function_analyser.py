@@ -9,7 +9,6 @@ from snuffled._core.models import FunctionProperty, SnuffledFunctionProperties
 from snuffled._core.models.root_analysis import Root
 
 from .helpers_discontinuous import discontinuity_score
-from .helpers_non_monotonic import non_monotonicity_score
 
 
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
@@ -101,11 +100,16 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         return min(float(np.mean(n_halvings_to_owned_interval)) / math.log2(whole_interval_width / dx), 1.0)
 
     def _extract_non_monotonic(self) -> float:
-        """Return the non-monotonicity score, with sign 0 for each difference no larger than rounding errors."""
-        return non_monotonicity_score(
-            fx_values=self.function_sampler.fx_values,
-            fx_diff_signs=self.function_sampler.fx_diff_signs,
+        """Return sqrt(average relative reversal of f / average relative reversal of random values), at most 1.
+
+        `RandomSubIntervals` defines both averages. The square root is chosen so that raising the score by a fixed
+        amount multiplies the function evaluations of a solver by a roughly fixed factor.
+        """
+        sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
+        ratio_to_random_values = (
+            sub_intervals.avg_relative_reversal / sub_intervals.AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES
         )
+        return min(math.sqrt(ratio_to_random_values), 1.0)
 
     def _extract_flat_intervals(self) -> float:
         """Return the share of the pairs of neighboring grid samples whose 2 function values can't be told apart."""
