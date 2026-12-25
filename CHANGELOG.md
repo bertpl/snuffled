@@ -5,9 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
-
-### Added
+## 0.2.1 (2026-12-25)
 
 ### Changed
 - **Breaking:** Replace `FunctionProperty.HIGH_DYNAMIC_RANGE` by `FunctionProperty.NONLINEAR`, a new score for how strongly nonlinear the function is
@@ -15,16 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Change `FunctionProperty.MANY_ZEROES` to be higher if the roots are clustered in a small part of the interval
 - Change `FunctionProperty.NON_MONOTONIC` for functions that rise or fall in places by tiny amounts compared to their largest values
 
-### Deprecated
-
 ### Removed
 - Remove the `rel_tol_scale` parameter of `Snuffler`
 
 ### Fixed
 - Fix `FunctionProperty.FLAT_INTERVALS` being NaN for some functions that are 0 almost everywhere
 - Fix `FunctionProperty.NON_MONOTONIC` being NaN for some functions that are 0 almost everywhere
-
-### Security
 
 ## 0.2.0 (2026-12-24)
 
