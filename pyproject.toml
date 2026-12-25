@@ -57,9 +57,7 @@ dev = [
     { include-group = "test" },
     { include-group = "wheel-check" },
     "genbadge[all]>=1.1.2",
-    "jupyterlab>=4.4.6",
     "matplotlib>=3.10.5",
-    "notebook>=7.4.5",
     "pre-commit>=4.0",
     # exact tool versions are pinned by the tracked uv.lock (used by pre-commit,
     # `make lint`, and CI); these ranges just set the floor.
@@ -156,7 +154,6 @@ raises-require-match-for = ["Exception", "BaseException"]  # only the truly broa
 "__init__.py" = ["F401"]                 # re-export modules: naked imports, no `as` alias
 "scripts/**" = ["INP001", "S", "T20"]   # maintainer tooling, not the shipped library
 ".github/scripts/**" = ["INP001", "S", "D", "ANN", "T20"]   # maintainer tooling, not held to shipped-source style
-"notebooks/**" = ["INP001", "S", "D", "ANN", "E501", "PTH", "PLW2901", "B", "T20"]  # exploratory notebooks, not held to shipped-source style
 
 [tool.ty.src]
 include = ["snuffled"]
@@ -177,8 +174,6 @@ exclude_also = [
 # "didactical" is an intentional (valid) adjective in a package docstring.
 # "intoto": the in-toto attestation format (provenance.intoto.jsonl).
 ignore-words-list = "didactical,intoto"
-# Notebooks embed base64 image outputs that codespell misreads as typos.
-skip = "*.ipynb"
 
 [tool.pytest.ini_options]
 addopts = "-n auto --dist worksteal --strict-markers"
