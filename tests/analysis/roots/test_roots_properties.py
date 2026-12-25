@@ -38,11 +38,17 @@ def _log_periodic_wave(x: float) -> float:
 #  Helpers
 # ==================================================================================================
 def _extract_root_props(
-    fun: Callable[[float], float], *, seed: int = 0, dx: float = 1e-9, x_min: float = -1.0, x_max: float = 1.0
+    fun: Callable[[float], float],
+    *,
+    seed: int = 0,
+    dx: float = 1e-9,
+    x_min: float = -1.0,
+    x_max: float = 1.0,
+    n_fun_samples: int = 1000,
 ) -> SnuffledRootProperties:
     """Return the root properties of `fun` on [x_min, x_max]."""
     sampler = FunctionSampler(
-        n_fun_samples=1000, n_roots=100, fun=fun, x_min=x_min, x_max=x_max, dx=dx, rng_seed=RngSeed(seed)
+        n_fun_samples=n_fun_samples, n_roots=100, fun=fun, x_min=x_min, x_max=x_max, dx=dx, rng_seed=RngSeed(seed)
     )
     return new_roots_analyser(sampler, seed=seed).extract_all()
 
@@ -71,16 +77,22 @@ def _extract_root_props(
         # only at the distances where that behavior dominates
         (
             lambda x: x + math.copysign(1e-6, x),
-            {RootProperty.DERIVATIVE_INFINITE: 0.20, RootProperty.DISCONTINUOUS: 0.06},
+            {RootProperty.DERIVATIVE_INFINITE: 0.38, RootProperty.DISCONTINUOUS: 0.13},
         ),
         (
             lambda x: x + math.copysign(1e-3, x),
-            {RootProperty.DERIVATIVE_INFINITE: 0.20, RootProperty.DISCONTINUOUS: 0.23},
+            {RootProperty.DERIVATIVE_INFINITE: 0.10, RootProperty.DISCONTINUOUS: 0.45},
         ),
-        (lambda x: x**3 + 1e-12 * x, {RootProperty.DERIVATIVE_ZERO: 0.45}),
-        (lambda x: x if x < 0 else x**3, {RootProperty.DERIVATIVE_ZERO: 0.33, RootProperty.ASYMMETRIC: 0.71}),
+        (lambda x: x**3 + 1e-12 * x, {RootProperty.IRREGULAR: 0.06, RootProperty.DERIVATIVE_ZERO: 0.25}),
+        (lambda x: x if x < 0 else x**3, {RootProperty.DERIVATIVE_ZERO: 0.33, RootProperty.ASYMMETRIC: 0.84}),
         # a continuous function scores as a step at all distances beyond the width of its steep part
-        (lambda x: math.tanh(1e6 * x), {RootProperty.DERIVATIVE_INFINITE: 0.06, RootProperty.DISCONTINUOUS: 0.30}),
+        (lambda x: math.tanh(1e6 * x), {RootProperty.DERIVATIVE_INFINITE: 0.13, RootProperty.DISCONTINUOUS: 0.11}),
+        # these functions differ from a line only outside the neighborhood of the root, which ends at about 4.5e-5
+        (lambda x: x * (1 + 0.9 * math.sin(1000 * x)), {}),
+        (lambda x: math.exp(100 * x) - 1, {}),
+        (lambda x: math.tanh(1e3 * x), {}),
+        (lambda x: x**3 + 1e-6 * x, {}),
+        (lambda x: x if x < 1e-3 else 1e6 * x, {}),
     ],
 )
 def test_root_properties_known_answers(
@@ -104,6 +116,17 @@ def test_root_properties_irregular(seed: int):
     # --- assert -----------------------
     assert 0.4 <= props[RootProperty.IRREGULAR] <= 0.6
     assert all(props[prop] <= 0.25 for prop in RootProperty if prop != RootProperty.IRREGULAR)
+
+
+@pytest.mark.parametrize("dx", [1e-3, 1e-2, 0.1])
+def test_root_properties_few_halvings(dx: float):
+    """The `DERIVATIVE_ZERO` score of `x**3` stays close to 2/3 if the neighborhood of the root covers few halvings."""
+    # --- act --------------------------
+    # dx can't exceed the average spacing of the samples across the interval, so a large dx needs few samples
+    props = _extract_root_props(lambda x: x**3, dx=dx, n_fun_samples=10)
+
+    # --- assert -----------------------
+    assert props[RootProperty.DERIVATIVE_ZERO] == pytest.approx(2 / 3, abs=0.04)
 
 
 def test_root_properties_average_over_roots():
@@ -199,8 +222,8 @@ def test_root_properties_symmetric_stretch_of_zeros(seed: int):
 
     # --- assert -----------------------
     # near the edges of the stretch, f can be 0 at the sample on 1 side and nonzero at the sample on the other, so 1 of
-    # the 20 halvings can count as asymmetric
-    assert props[RootProperty.ASYMMETRIC] <= 0.06
+    # the 10 halvings in the neighborhood of the root can count as asymmetric
+    assert props[RootProperty.ASYMMETRIC] <= 0.12
 
 
 # ==================================================================================================
@@ -246,7 +269,7 @@ def test_root_properties_asymmetry_fades_toward_interval_edge():
             return 1e8 * x
 
     # --- act --------------------------
-    scores = [_extract_root_props(fun, x_min=-d)[RootProperty.ASYMMETRIC] for d in [1.0, 1e-3, 1e-6, 5e-10]]
+    scores = [_extract_root_props(fun, x_min=-d)[RootProperty.ASYMMETRIC] for d in [1.0, 1e-6, 1e-8, 5e-10]]
 
     # --- assert -----------------------
     assert scores == sorted(scores, reverse=True)

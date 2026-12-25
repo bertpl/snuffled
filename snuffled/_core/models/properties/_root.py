@@ -4,13 +4,15 @@ from snuffled._core.models.base import NamedArray
 
 
 class RootProperty(StrEnum):
-    """Each member names a score from 0 to 1 that describes 1 property of a function around its roots.
+    """Each member names a score from 0 to 1 that describes 1 property of a function in the neighborhood of its roots.
 
-    A score is 0 if the property never affects a solver that narrows down a root to a width of `dx`, and 1 for the
-    strongest form of the property at every scale.
+    The neighborhood of a root runs from a distance of `dx` up to a distance of sqrt(dx * (x_max - x_min)). Here, `dx`,
+    `x_min` and `x_max` are arguments of `Snuffler`: a solver narrows down a root from the interval [x_min, x_max] to a
+    width of `dx`.
 
-    A score averages over all scales between `dx` and the distance to the farther interval edge: every doubling of the
-    distance to the root counts equally, so most of the score's weight lies close to the root.
+    A score is 0 if the function doesn't show the property in that neighborhood, and 1 for the strongest form of the
+    property at every distance in the neighborhood. Every doubling of the distance to the root counts equally, so most
+    of the score's weight lies close to the root.
 
     If f has several roots, a score is the average over the analyzed roots. Without roots, every score is 0, and
     `Diagnostic.NO_ZEROS_DETECTED` flags this case. Only roots at which f changes sign are analyzed.

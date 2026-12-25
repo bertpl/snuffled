@@ -1,6 +1,6 @@
 # How the root scores are computed
 
-snuffled gives a function 1 root score per member of `RootProperty`. Each score lies between 0 and 1. It says how strongly the function shows 1 property that makes its roots harder to find:
+snuffled gives a function 1 root score per member of `RootProperty`. Each score lies between 0 and 1. It covers 1 property that makes roots harder to find, and says how strongly the function shows that property close to its roots:
 
 | Score | Property |
 |---|---|
@@ -14,19 +14,25 @@ snuffled gives a function 1 root score per member of `RootProperty`. Each score 
 
 A solver narrows down a root from the full interval `[x_min, x_max]` to a width of `dx`; all 3 values are arguments of `Snuffler`. A solver that halves its interval in every iteration evaluates the function at every scale in between, where a scale is a range of distances to the root that spans a factor of 2. It spends 1 iteration on each scale.
 
-A score therefore measures at **how many of those scales** the function shows the property.
+The root scores describe only the scales close to the root. With `width = x_max - x_min`, the **neighborhood** of a root runs from a distance of `dx` up to a distance of `sqrt(dx * width)`.
 
-The distances to the root are split into **halvings**: halving `k` runs from `2**k * dx` to `2**(k+1) * dx`. A score is the average, over all halvings, of how strongly the function shows the property there.
+On a logarithmic axis, `sqrt(dx * width)` lies halfway between `dx` and the width, so a solver that halves its interval spends about half of its iterations in the neighborhood. What the function does farther out doesn't count, because it says little about the root itself.
+
+A score therefore measures at **how many scales in the neighborhood** the function shows the property.
+
+The distances to the root are split into **halvings**: halving `k` runs from `2**k * dx` to `2**(k+1) * dx`. A score is the average, over the halvings in the neighborhood, of how strongly the function shows the property there.
 
 Every halving counts equally, so **most of a score's weight lies close to the root**.
 
-On `[-1, 1]` with `dx = 1e-9`, about 30 halvings lie between `dx` and the interval edge. The halving farthest from the root covers about half of the distance from the root to the interval edge, but has only about 1/30 of the weight.
+On `[-1, 1]` with `dx = 1e-9`, the neighborhood ends at a distance of about `4.5e-5`, and holds about 15 of the 30 halvings between `dx` and the interval edge.
 
 ## 2. Samples around a root
 
 snuffled looks for a root wherever f changes sign between 2 neighboring samples that it takes across the whole interval. A root at which f touches 0 without changing sign, such as that of the parabola `x * x`, is therefore not analyzed.
 
-Each root is sampled **once per halving on each side**, at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
+Each root is sampled **once per halving on each side**. The samples continue beyond the neighborhood, because a score of the whole function, `FunctionProperty.MANY_ZEROES`, uses the samples farther out.
+
+Each sample lies at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 
 Sampling a root once per halving on each side is 1 **pass**. snuffled makes 1 or more passes per root, each at other random places, and averages the scores of all passes. More passes make a score vary less with the `seed` argument of `Snuffler`, which determines the random places, but don't change what the score measures.
 
@@ -91,7 +97,9 @@ The strength is also 0 where f is exactly 0 at any of the 3 samples, and at the 
 The score of 1 root averages the strengths:
 
 - **Over the sides:** in each halving, the average covers only the sides on which that halving starts inside the interval. Beyond the nearer interval edge, only the side toward the farther edge therefore counts. The strength of `ASYMMETRIC` needs both sides, so it is 0 there.
-- **Over the halvings:** the average covers all halvings up to the farther interval edge. On a side that ends before the interval edge, the strengths beyond the end of that side count as 0, because the points there lie closer to another root.
+- **Over the halvings:** the average covers the halvings in the neighborhood of the root.
+  - The neighborhood usually ends inside a halving. The weight of that halving is the fraction of it that lies inside the neighborhood.
+  - On a side that ends before the interval edge, the strengths beyond the end of that side count as 0, because the points there lie closer to another root.
 
 The score of the function is the average over its roots. If the function has more roots than the `n_roots` argument of `Snuffler`, a random subset of that size is analyzed. Without roots, every score is 0, and `Diagnostic.NO_ZEROS_DETECTED` flags this case.
 
@@ -104,20 +112,27 @@ These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`, at the
 | `x` | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 | `x**3` | 0.00 | 0.67 | 0.00 | 0.00 | 0.00 |
 | `x**9` | 0.00 | 0.89 | 0.00 | 0.00 | 0.00 |
-| `x**3 + 1e-12 * x` | 0.03 | 0.45 | 0.00 | 0.00 | 0.00 |
-| `x`, but 0 for `abs(x) < 1e-3` | 0.00 | 0.70 | 0.00 | 0.00 | 0.00 |
+| `x**3 + 1e-12 * x` | 0.06 | 0.25 | 0.00 | 0.00 | 0.00 |
+| `x**3 + 1e-6 * x` | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| `x`, but 0 for `abs(x) < 1e-6` | 0.00 | 0.71 | 0.00 | 0.00 | 0.01 |
 | `x**(1/3)` | 0.00 | 0.00 | 0.67 | 0.00 | 0.00 |
 | `sign(x)` | 0.00 | 0.00 | 0.00 | 0.50 | 0.00 |
-| `x + 1e-6 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.06 | 0.00 |
-| `x + 1e-3 * sign(x)` | 0.02 | 0.00 | 0.20 | 0.23 | 0.00 |
-| `tanh(1e6 * x)` | 0.02 | 0.00 | 0.06 | 0.30 | 0.00 |
+| `x + 1e-6 * sign(x)` | 0.03 | 0.00 | 0.38 | 0.13 | 0.00 |
+| `x + 1e-3 * sign(x)` | 0.00 | 0.00 | 0.10 | 0.45 | 0.00 |
+| `tanh(1e6 * x)` | 0.03 | 0.00 | 0.13 | 0.11 | 0.00 |
 | `1/x` | 0.00 | 0.00 | 0.00 | 0.67 | 0.00 |
 | `x` for `x < 0`, `10 * x` for `x >= 0` | 0.00 | 0.00 | 0.00 | 0.00 | 0.29 |
-| `x` for `x < 0`, `x**3` for `x >= 0` | 0.00 | 0.33 | 0.00 | 0.00 | 0.71 |
-| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.49 | 0.08 | 0.14 | 0.01 | 0.00 |
+| `x` for `x < 0`, `x**3` for `x >= 0` | 0.00 | 0.33 | 0.00 | 0.00 | 0.84 |
+| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.50 | 0.07 | 0.14 | 0.01 | 0.00 |
+| `x * (1 + 0.9 * sin(1000 * x))` | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 
-Averaging over all scales lowers a score when only some halvings show the property:
+A score is lower when only some halvings in the neighborhood show the property:
 
 - **`x**3 + 1e-12 * x`** is a line very close to the root, and a cubic farther out. It scores as flat only for the halvings in which the cubic dominates.
 - **`x + 1e-3 * sign(x)`** looks like a step close to the root, where the jump dominates, and like a line farther out. A smaller jump dominates in fewer halvings, and scores lower on `DISCONTINUOUS`. Between the step and the line, the exponent passes through the values of a steep root, so the function also scores on `DERIVATIVE_INFINITE`.
 - **`tanh(1e6 * x)`** is continuous, but looks like a step at every distance beyond `1e-6`. At those distances, a solver can't tell the function from a step, so the function scores on `DISCONTINUOUS`.
+
+A function scores 0 on a property that it shows only outside the neighborhood:
+
+- **`x**3 + 1e-6 * x`** looks like a line at distances well below `1e-3`, and like a cubic only farther out.
+- **`x * (1 + 0.9 * sin(1000 * x))`** oscillates, but looks like a line at distances below about `1e-4`.
