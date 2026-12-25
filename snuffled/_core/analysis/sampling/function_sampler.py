@@ -6,7 +6,7 @@ from typing import overload
 import numpy as np
 
 from snuffled._core.models.root_analysis import Root
-from snuffled._core.utils.constants import EPS, FX_CLIP, SMALLEST_NORMAL_FLOAT
+from snuffled._core.utils.constants import EPS, LARGEST_FLOAT, SMALLEST_NORMAL_FLOAT
 from snuffled._core.utils.rng import sample_without_replacement
 from snuffled._core.utils.rng_seed import RngSeed
 from snuffled._core.utils.root_finding import find_odd_root
@@ -25,6 +25,9 @@ class FunctionSampler:
       - FunctionAnalyser
       - RootsAnalyser
       - DiagnosticAnalyser.
+
+    Every value of f that this class returns is finite, but it can be as large as the largest float. An analysis that
+    adds, subtracts or multiplies values of f therefore has to avoid overflow itself.
     """
 
     # --------------------------------------------------------------------------
@@ -114,23 +117,20 @@ class FunctionSampler:
                 raise ValueError(f"x={x} is out of bounds [{self.x_min}, {self.x_max}]")
 
     def _eval(self, x: float) -> float:
-        """Evaluate fun(x), sanitizing non-finite results so no NaN / +-inf reaches the analysis kernels.
+        """Return fun(x), with a finite value in place of NaN and +-inf, so that every analysis gets only finite values.
 
-        - NaN becomes FX_CLIP, and sets saw_nan: per the NAN_VALUES_DETECTED contract, all other metrics are then
-          unspecified. FX_CLIP replaces NaN, not 0.0, because MAX_ZERO_WIDTH could then report a region of NaN as a
-          region where f is exactly 0. The value is immaterial otherwise.
-        - +-inf becomes sign * FX_CLIP, and sets saw_inf.
-        - Finite magnitudes above FX_CLIP are clipped too, for arithmetic safety, without setting a flag.
+        - NaN becomes LARGEST_FLOAT, and sets saw_nan: per the NAN_VALUES_DETECTED contract, all other metrics are then
+          unspecified. NaN doesn't become 0.0, because MAX_ZERO_WIDTH could then report a region of NaN as a region
+          where f is exactly 0. Any other finite replacement for NaN would do equally well.
+        - +-inf becomes +-LARGEST_FLOAT, and sets saw_inf.
         """
         raw = float(self._fun(x))
         if math.isnan(raw):
             self.saw_nan = True
-            return FX_CLIP
+            return LARGEST_FLOAT
         elif math.isinf(raw):
             self.saw_inf = True
-            return math.copysign(FX_CLIP, raw)
-        elif abs(raw) > FX_CLIP:
-            return math.copysign(FX_CLIP, raw)
+            return math.copysign(LARGEST_FLOAT, raw)
         else:
             return raw
 
@@ -162,11 +162,6 @@ class FunctionSampler:
         """
         return list(self._fun_cache.items())
 
-    @cached_property
-    def fx_diff_values(self) -> np.ndarray:
-        """Each element is the difference between 2 consecutive fx_values, so the array is 1 shorter than fx_values."""
-        return np.diff(self.fx_values)
-
     # --------------------------------------------------------------------------
     #  Specialized - Rounding errors
     # --------------------------------------------------------------------------
@@ -187,7 +182,15 @@ class FunctionSampler:
         Values can't be told apart if they differ by no more than the sum of their `fx_rounding_tolerances`, because
         rounding errors alone can cause such a difference.
         """
-        return np.abs(self.fx_diff_values) <= self.fx_rounding_tolerances[:-1] + self.fx_rounding_tolerances[1:]
+        return np.abs(self._fx_diff_values) <= self.fx_rounding_tolerances[:-1] + self.fx_rounding_tolerances[1:]
+
+    @property
+    def fx_diff_signs(self) -> np.ndarray:
+        """Each element is the sign of the difference between 2 consecutive fx_values, or 0 if they can't be told apart.
+
+        `is_fx_indistinguishable_from_next` defines which values can't be told apart.
+        """
+        return np.where(self.is_fx_indistinguishable_from_next, 0.0, np.sign(self._fx_diff_values))
 
     # --------------------------------------------------------------------------
     #  Specialized - Roots
@@ -233,6 +236,17 @@ class FunctionSampler:
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
+    @cached_property
+    def _fx_diff_values(self) -> np.ndarray:
+        """Each element is the difference between 2 consecutive fx_values, so the array is 1 shorter than fx_values.
+
+        An element is +-inf if the difference is larger than the largest float.
+        """
+        # The overflow warning is ignored, because an infinite difference still has the right sign, and its size still
+        # exceeds the fx_rounding_tolerances, so that it isn't mistaken for a rounding error.
+        with np.errstate(over="ignore"):
+            return np.diff(self.fx_values)
+
     @cached_property
     def _analyzed_interval_indices(self) -> list[int]:
         """Return the indices of the root intervals in which `roots` searches, in increasing order.

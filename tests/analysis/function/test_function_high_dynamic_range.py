@@ -21,7 +21,7 @@ def _compute_score(fun: Callable[[float], float], *, dx: float = 1e-9) -> float:
 # ==================================================================================================
 #  Functions with a known answer
 # ==================================================================================================
-@pytest.mark.parametrize("n_doublings", [32, 64, 256])
+@pytest.mark.parametrize("n_doublings", [32, 64, 256, 512])
 def test_function_analyser_high_dynamic_range_exponential(n_doublings: int):
     """The score of an exponential rises by the same amount for each factor of 2 in its number of doublings, up to 1."""
     # --- act --------------------------
@@ -31,8 +31,8 @@ def test_function_analyser_high_dynamic_range_exponential(n_doublings: int):
 
     # --- assert -----------------------
     assert score_of_double_n_doublings - score == pytest.approx(score - score_of_half_n_doublings, rel=1e-9)
-    # extrapolated to 1024 doublings over the whole interval, with the same rise per factor of 2, the score is 1; an
-    # exponential with 1024 doublings can't be measured, because the function sampler limits |f| to FX_CLIP
+    # the steepest exponential that stays within the range of float64 doubles 1024 times, from 1 to the largest float,
+    # and scores 1; so extrapolating to 1024 doublings, with the same rise per factor of 2, has to give a score of 1
     assert score + math.log2(1024 / n_doublings) * (score - score_of_half_n_doublings) == pytest.approx(1.0, rel=1e-9)
 
 

@@ -31,8 +31,6 @@ class FunctionProperty(StrEnum):
             - d_avg_steepest_exp is that average for the steepest exponential that starts at 1 and stays within the
               range of float64. It grows from 1 at one end of the interval to the largest float at the other end. The
               score is 1 if d_avg_f is at least d_avg_steepest_exp.
-        - The steepest exponential itself scores below 1, because |f| is limited to `FX_CLIP`, which is far below the
-          largest float, before d_avg_f is calculated.
         - The widths of the parts are spread evenly on a logarithmic scale, from sqrt(dx * width) up to width, where
           width is the width of the whole interval. The score hardly depends on `dx`.
         - The score is 0 for a function whose |f| differs less than that of a line, such as a step from -1 to 1.

@@ -1,4 +1,3 @@
-import math
 import sys
 
 # ==================================================================================================
@@ -11,11 +10,7 @@ EPS = sys.float_info.epsilon  # 2**-52 for float64
 # smallest positive float.
 SMALLEST_NORMAL_FLOAT = sys.float_info.min
 
-# f(x) magnitudes are clipped to +/- FX_CLIP at the sampling boundary so +/-inf never reaches the
-# analysis kernels (inf - inf = nan would otherwise poison them). Invariant: FX_CLIP**2 == eps*max,
-# i.e. a squared clipped value sits a full 52-bit mantissa below overflow -- safe under squaring and
-# summation.
-FX_CLIP = math.sqrt(sys.float_info.max) * math.sqrt(EPS)
+LARGEST_FLOAT = sys.float_info.max  # just below 2**1024 for float64
 
 # ==================================================================================================
 #  Sample counts

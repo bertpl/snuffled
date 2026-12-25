@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Fixed
+- Fix wrong `FunctionProperty` and `RootProperty` scores for functions with very large or very small values
+- Fix `Snuffler.extract_all()` raising `ZeroDivisionError` for some functions on a wide interval
 
 ### Security
 
