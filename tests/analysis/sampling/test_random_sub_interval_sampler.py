@@ -59,7 +59,8 @@ def test_random_sub_interval_sampler_places():
     x_left, x_right = sub_intervals.fx_left, sub_intervals.fx_right  # f(x) = x, so these values are the ends
     assert np.all((x_left >= -1.0) & (x_right <= 3.0))
     assert x_right - x_left == pytest.approx(sub_intervals.widths, abs=1e-14)
-    relative_places = (x_left + 1.0) / (4.0 - sub_intervals.widths)  # 0 at the left edge, 1 at the right edge
+    # a relative place is 0 at the left edge of the whole interval, and 1 at the right edge
+    relative_places = (x_left + 1.0) / (4.0 - sub_intervals.widths)
     n_per_quarter, _ = np.histogram(relative_places, bins=4, range=(0.0, 1.0))
     assert n_per_quarter == pytest.approx([500] * 4, abs=100)
 

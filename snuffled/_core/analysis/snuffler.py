@@ -40,8 +40,8 @@ class Snuffler:
         analysis leaves the global states of `random` and NumPy unchanged.
 
         `n_fun_samples` is the number of samples across the whole interval. It also determines how often the function is
-        sampled around each root, and at the ends of random parts of the interval; those samples are extra evaluations
-        on top of `n_fun_samples`.
+        sampled around each root, and at the ends of random parts of the interval. The samples around the roots and at
+        those ends are extra evaluations on top of `n_fun_samples`.
 
         If the function has few roots, a higher `n_fun_samples` makes its root scores vary less with `seed`.
 
@@ -59,8 +59,8 @@ class Snuffler:
         # only once
         root_surroundings_sampler = RootSurroundingsSampler(function_sampler, rng_seed)
         analysis_scales = AnalysisScales(dx=dx, whole_interval_width=x_max - x_min)
-        # the random sub-intervals cover only the scales above the boundary, because the root scores describe the scales
-        # below it
+        # the random sub-intervals are at least `AnalysisScales.boundary` wide, because the root scores describe the
+        # function at smaller distances
         random_sub_interval_sampler = RandomSubIntervalSampler(
             function_sampler, rng_seed, min_width=analysis_scales.boundary
         )

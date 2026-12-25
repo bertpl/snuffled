@@ -20,8 +20,8 @@ class FunctionProperty(StrEnum):
         - A difference between neighboring samples that is no larger than rounding errors is skipped when the changes of
           direction are counted, but it does count in how far f moves up or down. A function that is constant except for
           rounding errors can therefore score above 0.
-    - HIGH_DYNAMIC_RANGE: how strongly the size of f differs from place to place. The difference is measured on random
-      parts of the whole interval, as the number of times that the smaller |f| at the 2 ends of a part has to double to
+    - HIGH_DYNAMIC_RANGE: how strongly the size of f differs from place to place. The score compares |f| at
+      the 2 ends of random parts of the whole interval, by the number of times that the smaller value has to double to
       reach the larger one.
         - The score rises with the average number of doublings over the parts, and approaches 1 for functions such as
           exp(k*x) with an increasing k.

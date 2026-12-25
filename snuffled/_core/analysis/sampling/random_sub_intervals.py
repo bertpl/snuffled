@@ -15,8 +15,8 @@ class RandomSubIntervals:
     fx_right: np.ndarray
 
     @property
-    def mean_n_doublings(self) -> float:
-        """Return how many times the smaller |f| has to double to reach the larger one, averaged over the sub-intervals.
+    def mean_n_doublings_of_abs_fx(self) -> float:
+        """Return how many doublings separate the 2 values of |f| at the ends of a sub-interval, on average.
 
         A sub-interval with an end at which f is exactly 0 is skipped, because its number of doublings is infinite. The
         average is 0.0 if every sub-interval is skipped.

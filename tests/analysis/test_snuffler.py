@@ -208,7 +208,7 @@ def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
         _f_nan_beside_jump,
         _f_nan_at_root,
         lambda x: math.sin(200 * x),  # there are more roots than n_roots, so the analysis draws a subset of them
-        # these 2 functions vary at every scale, so their discontinuity score depends on the samples that it uses
+        # these 2 functions vary at every scale, so their discontinuity score depends on which samples it uses
         noise_from_float,
         lambda x: x * (1 + 0.5 * noise_from_float(x)),
     ],

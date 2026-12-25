@@ -82,7 +82,7 @@ def test_function_analyser_discontinuity_uses_earlier_samples(is_peak_sampled_be
 
     # --- arrange ----------------------
     def f_line_with_peak(x: float) -> float:
-        """Return x, but x + 1 on a stretch of 1e-8 wide, so that the 2 jumps are half of the total movement."""
+        """Return x, or x + 1 in an interval that is 1e-8 wide; its 2 jumps are half of the total movement of f."""
         if 0.3 <= x < 0.3 + 1e-8:
             return x + 1
         else:

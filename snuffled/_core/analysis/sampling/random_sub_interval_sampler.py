@@ -19,6 +19,7 @@ class RandomSubIntervalSampler:
 
     The widths of the sub-intervals are spread evenly on a logarithmic scale, so that widths of 1 to 10 times the
     smallest width count as much in an average over the sub-intervals as widths of 10 to 100 times the smallest width.
+
     Each sub-interval lies at a random place in the whole interval, whether or not there is a root nearby.
     """
 

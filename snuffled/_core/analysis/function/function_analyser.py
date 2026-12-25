@@ -13,7 +13,7 @@ from .helpers_non_monotonic import non_monotonicity_score
 
 # The high dynamic range score is 0.5 if |f| doubles this many times, on average, between the 2 ends of a sub-interval.
 #
-# With this value, a line scores at most about 0.05 if dx is at most 1e-6 times the width of the whole interval, and the
+# With this value, a line scores close to 0 unless dx is large compared to the width of the whole interval, and the
 # score still rises gradually for functions whose |f| spans hundreds of doublings.
 _MEAN_N_DOUBLINGS_AT_HALF_SCORE = 16.0
 
@@ -21,9 +21,9 @@ _MEAN_N_DOUBLINGS_AT_HALF_SCORE = 16.0
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     """Extract the function properties of a sampled function.
 
-    `FunctionProperty.DISCONTINUOUS` uses every sample that was taken before it, so its value depends on which analyses
-    ran earlier. `extract_all()` always extracts the properties in the same order. The other properties don't depend on
-    what ran before them.
+    The value of a property does not depend on what ran before it, except for `FunctionProperty.DISCONTINUOUS`: that
+    property uses every sample that was taken before its extraction. `extract_all()` extracts the properties in the
+    order of the members of `FunctionProperty`, so reordering those members can change this score.
     """
 
     # --------------------------------------------------------------------------
@@ -64,8 +64,9 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     def _extract_high_dynamic_range(self) -> float:
         """Return how strongly |f| differs between the 2 ends of a random sub-interval, as a score in [0, 1)."""
         # The doublings are averaged before they are turned into a score. If each sub-interval got its own score first,
-        # 10 times as many doublings in a sub-interval that already has many would hardly raise the average.
-        mean_n_doublings = self._random_sub_interval_sampler.random_sub_intervals.mean_n_doublings
+        # that score would level off near 1, so a sub-interval with 2000 doublings would count hardly more than one
+        # with 200.
+        mean_n_doublings = self._random_sub_interval_sampler.random_sub_intervals.mean_n_doublings_of_abs_fx
         return mean_n_doublings / (mean_n_doublings + _MEAN_N_DOUBLINGS_AT_HALF_SCORE)
 
     def _extract_many_zeroes(self) -> float:
@@ -106,7 +107,11 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
 
     @cached_property
     def _discontinuity_score(self) -> float:
-        """Return the discontinuity score; computing it evaluates the function at up to `n_fun_samples` extra points."""
+        """Return the discontinuity score; computing it evaluates the function at up to `n_fun_samples` extra points.
+
+        The score is cached so that every later use returns the same value: computing it again would also use the
+        samples that were taken in the meantime, which could change the score.
+        """
         return discontinuity_score(
             function_sampler=self.function_sampler,
             n_samples=self.function_sampler.n_fun_samples,
