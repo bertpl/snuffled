@@ -6,7 +6,7 @@ from typing import overload
 import numpy as np
 
 from snuffled._core.models.root_analysis import Root
-from snuffled._core.utils.constants import EPS, FX_CLIP, SMALLEST_NORMAL_FLOAT
+from snuffled._core.utils.constants import EPS, LARGEST_FLOAT, SMALLEST_NORMAL_FLOAT
 from snuffled._core.utils.rng import sample_without_replacement
 from snuffled._core.utils.rng_seed import RngSeed
 from snuffled._core.utils.root_finding import find_odd_root
@@ -114,23 +114,23 @@ class FunctionSampler:
                 raise ValueError(f"x={x} is out of bounds [{self.x_min}, {self.x_max}]")
 
     def _eval(self, x: float) -> float:
-        """Evaluate fun(x), sanitizing non-finite results so no NaN / +-inf reaches the analysis kernels.
+        """Return fun(x), with a finite value in place of NaN and +-inf, so that every analysis gets only finite values.
 
-        - NaN becomes FX_CLIP, and sets saw_nan: per the NAN_VALUES_DETECTED contract, all other metrics are then
-          unspecified. FX_CLIP replaces NaN, not 0.0, because MAX_ZERO_WIDTH could then report a region of NaN as a
-          region where f is exactly 0. The value is immaterial otherwise.
-        - +-inf becomes sign * FX_CLIP, and sets saw_inf.
-        - Finite magnitudes above FX_CLIP are clipped too, for arithmetic safety, without setting a flag.
+        - NaN becomes LARGEST_FLOAT, and sets saw_nan: per the NAN_VALUES_DETECTED contract, all other metrics are then
+          unspecified. LARGEST_FLOAT replaces NaN, not 0.0, because MAX_ZERO_WIDTH could then report a region of NaN as
+          a region where f is exactly 0. The value is immaterial otherwise.
+        - +-inf becomes +-LARGEST_FLOAT, and sets saw_inf.
+
+        Finite values are returned unchanged, up to the largest float. An analysis that adds, subtracts or multiplies
+        values of f therefore has to avoid overflow itself.
         """
         raw = float(self._fun(x))
         if math.isnan(raw):
             self.saw_nan = True
-            return FX_CLIP
+            return LARGEST_FLOAT
         elif math.isinf(raw):
             self.saw_inf = True
-            return math.copysign(FX_CLIP, raw)
-        elif abs(raw) > FX_CLIP:
-            return math.copysign(FX_CLIP, raw)
+            return math.copysign(LARGEST_FLOAT, raw)
         else:
             return raw
 
@@ -164,8 +164,13 @@ class FunctionSampler:
 
     @cached_property
     def fx_diff_values(self) -> np.ndarray:
-        """Each element is the difference between 2 consecutive fx_values, so the array is 1 shorter than fx_values."""
-        return np.diff(self.fx_values)
+        """Each element is the difference between 2 consecutive fx_values, so the array is 1 shorter than fx_values.
+
+        An element is +-inf if the difference is larger than the largest float.
+        """
+        # such an infinite difference still has the right sign, and is still larger than any rounding tolerance
+        with np.errstate(over="ignore"):
+            return np.diff(self.fx_values)
 
     # --------------------------------------------------------------------------
     #  Specialized - Rounding errors

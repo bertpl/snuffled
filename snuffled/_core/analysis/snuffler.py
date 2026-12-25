@@ -15,7 +15,8 @@ class Snuffler:
     """Analyze a function on an interval, and score the properties that make its roots hard to find.
 
     Non-finite function values are handled at the sampling boundary so analysis never crashes:
-      - ``+-inf`` is clipped to ``+-FX_CLIP`` and still characterized (a pole reads as discontinuous);
+      - ``+-inf`` is replaced by the largest float of the same sign and still characterized (a pole reads as
+        discontinuous);
         ``INF_VALUES_DETECTED`` flags that it occurred.
       - ``NaN`` sets ``NAN_VALUES_DETECTED`` and, per contract, leaves every *other* metric unspecified
         (finite, but its value may be anything) — a NaN-returning function is not a well-defined target.

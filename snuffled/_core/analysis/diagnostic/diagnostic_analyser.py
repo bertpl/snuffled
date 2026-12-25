@@ -78,7 +78,7 @@ class DiagnosticAnalyser(PropertyExtractor[SnuffledDiagnostics]):
             return 0.0
 
     def _extract_inf_values_detected(self) -> float:
-        # 1.0 iff the function returned +-inf for a sampled point (which the boundary clip replaced).
+        # 1.0 iff the function returned +-inf for a sampled point (which the boundary sanitize replaced).
         if self.function_sampler.saw_inf:
             return 1.0
         else:

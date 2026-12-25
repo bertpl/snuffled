@@ -4,6 +4,7 @@ from collections.abc import Callable
 import pytest
 
 from snuffled import FunctionProperty, RootProperty, Snuffler
+from snuffled._core.utils.constants import LARGEST_FLOAT
 
 
 # ==================================================================================================
@@ -39,20 +40,48 @@ def test_extract_all_subnormal_line_completes():
     assert all(math.isfinite(value) for value in props.as_array())
 
 
-@pytest.mark.parametrize("k", [600, 900])
+@pytest.mark.parametrize("k", [-900, -600, 600, 1023])
 @pytest.mark.parametrize("fun", [_f_cubic, _f_nearly_flat, _f_oscillating])
-def test_function_properties_unchanged_by_scaling_down(fun: Callable[[float], float], k: int):
-    """NON_MONOTONIC and FLAT_INTERVALS are the same for 2**-k*f as for f."""
+def test_properties_unchanged_by_scaling(fun: Callable[[float], float], k: int):
+    """Every property is the same for 2**k*f as for f, except for rounding errors."""
     # --- arrange ----------------------
-    scale = 2.0**-k
+    scale = 2.0**k
 
     # --- act --------------------------
     props = Snuffler(fun, x_min=-1.0, x_max=1.0, dx=1e-10, seed=0).extract_all()
     props_scaled = Snuffler(lambda x: scale * fun(x), x_min=-1.0, x_max=1.0, dx=1e-10, seed=0).extract_all()
 
     # --- assert -----------------------
-    for prop in [FunctionProperty.NON_MONOTONIC, FunctionProperty.FLAT_INTERVALS]:
-        assert props_scaled[prop] == props[prop]
+    assert props_scaled.as_array() == pytest.approx(props.as_array(), abs=1e-12)
+
+
+@pytest.mark.filterwarnings("error:overflow encountered in subtract:RuntimeWarning")
+def test_differences_larger_than_the_largest_float():
+    """A step from the most negative to the largest float is scored as a pure step, without an overflow warning."""
+
+    # --- arrange ----------------------
+    def step(x: float) -> float:
+        return math.copysign(LARGEST_FLOAT, x - 0.3)
+
+    # --- act --------------------------
+    props = Snuffler(step, x_min=-1.0, x_max=1.0, dx=1e-9, seed=0).extract_all()
+
+    # --- assert -----------------------
+    assert props[FunctionProperty.DISCONTINUOUS] == pytest.approx(1.0)
+    assert props[FunctionProperty.NON_MONOTONIC] == 0.0
+    assert props[FunctionProperty.FLAT_INTERVALS] > 0.99
+
+
+def test_extract_all_completes_for_tiny_slopes_on_a_wide_interval():
+    """extract_all() returns finite values for exp(-|x|), whose slope in the tails is too small for a float."""
+    # --- arrange ----------------------
+    snuffler = Snuffler(lambda x: math.exp(-abs(x)), x_min=-1e5, x_max=1.1e5, dx=1e-4, seed=0)
+
+    # --- act --------------------------
+    props = snuffler.extract_all()
+
+    # --- assert -----------------------
+    assert all(math.isfinite(value) for value in props.as_array())
 
 
 # ==================================================================================================

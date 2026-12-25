@@ -1,10 +1,12 @@
 import numba
 import numpy as np
 
+from .helpers_movement_shares import compute_signed_movement_shares
+
 
 # The functions in this module are not methods of FunctionAnalyser, because numba cannot compile methods.
 @numba.njit
-def non_monotonicity_score(fx_diff: np.ndarray, fx_diff_signs: np.ndarray) -> float:
+def non_monotonicity_score(fx_values: np.ndarray, fx_diff_signs: np.ndarray) -> float:
     """Return how much the function moves back and forth, as a score in [0, 1].
 
     Computed as the equally weighted mean of the following 3 scores:
@@ -13,12 +15,13 @@ def non_monotonicity_score(fx_diff: np.ndarray, fx_diff_signs: np.ndarray) -> fl
       - number of up/down flips              (>=50% of samples have flips = 1.0).
 
     Args:
-        fx_diff: The differences between consecutive samples of f, including those no larger than rounding errors.
-        fx_diff_signs: The sign of each element of fx_diff, which is -1 or 1, but 0 for a difference that is no larger
-            than rounding errors. There must be at least 2 elements.
+        fx_values: The samples of f, in order of x. Every difference between consecutive samples counts in the first
+            score, including those no larger than rounding errors.
+        fx_diff_signs: The sign of each difference between consecutive samples, which is -1 or 1, but 0 for a difference
+            that is no larger than rounding errors. There must be at least 2 elements.
     """
     return (
-        non_monotonicity_score_up_down_fx(fx_diff)
+        non_monotonicity_score_up_down_fx(compute_signed_movement_shares(fx_values))
         + non_monotonicity_score_up_down_x(fx_diff_signs)
         + non_monotonicity_score_n_up_down_flips(fx_diff_signs)
     ) / 3
@@ -26,6 +29,10 @@ def non_monotonicity_score(fx_diff: np.ndarray, fx_diff_signs: np.ndarray) -> fl
 
 @numba.njit(inline="always")
 def non_monotonicity_score_up_down_fx(fx_diff: np.ndarray) -> float:
+    """Return the smaller of the total movements up and down, divided by the larger one.
+
+    Only the ratios between the elements of `fx_diff` matter, so they can also be shares of the total movement.
+    """
     total_up_fx = sum(np.maximum(0, fx_diff))
     total_down_fx = sum(np.maximum(0, -fx_diff))
     if (total_up_fx == 0.0) or (total_down_fx == 0.0):

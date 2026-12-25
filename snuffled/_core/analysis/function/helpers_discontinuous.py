@@ -5,6 +5,8 @@ import numpy as np
 
 from snuffled._core.analysis.sampling import FunctionSampler
 
+from .helpers_movement_shares import compute_signed_movement_shares
+
 
 # ==================================================================================================
 #  Main computation
@@ -54,7 +56,7 @@ def discontinuity_score(function_sampler: FunctionSampler, n_samples: int) -> fl
 
              The total score S can then be computed as...
 
-                  S = sum_i s_i      with     s_i = w_i * (dfx_i / dfdx_total)
+                  S = sum_i s_i      with     s_i = w_i * (dfx_i / dfx_total)
 
           -----------------------------------------------------------------------------------------------------------
 
@@ -147,20 +149,25 @@ def compute_discontinuity_score_from_intervals(x_values: np.ndarray, fx_values: 
     """
     # --- init -----------------------------------
     dx_values = np.diff(x_values)
-    dfx_values = np.abs(np.diff(fx_values))
     dx_total = x_values[-1] - x_values[0]
-    dfx_total = np.sum(dfx_values)
+    dfx_rel_values = np.abs(compute_signed_movement_shares(fx_values))  # dfx_i / dfx_total
 
-    if dfx_total == 0.0:
+    if np.max(dfx_rel_values) == 0.0:
         return 0.0  # constant function cannot have discontinuities
 
     # calibrate interval weighting function
     #    such that     deriv_i = deriv_mean       -->  w_i = 0.0
     #                  deriv_i = deriv_threshold  -->  w_i = 0.5
     #                  deriv_i = deriv_max        -->  w_i = 1.0
-    deriv_mean = dfx_total / dx_total  # avg. absolute derivative over entire interval
-    deriv_max = dfx_total / dx_min  # if the entire dfx_total would occur in 1 interval of size dx_min
-    deriv_threshold = math.sqrt(deriv_mean * deriv_max)
+    # with
+    #       deriv_mean      = dfx_total / dx_total             (avg. absolute derivative over entire interval)
+    #       deriv_max       = dfx_total / dx_min               (if the entire dfx_total would occur within dx_min)
+    #       deriv_threshold = sqrt(deriv_mean * deriv_max)  =  dfx_total / dx_threshold
+    #
+    # Only ratios of derivatives are needed, and dfx_total cancels out of them. None of these derivatives is computed,
+    # because they can overflow or underflow.
+    dx_threshold = math.sqrt(dx_total) * math.sqrt(dx_min)
+    deriv_threshold_vs_max = math.sqrt(dx_min / dx_total)
     # we now compute 'c' such that deriv_i = deriv_mean        -->  w_i = 0.0
     #                              deriv_i = deriv_threshold   -->  w_i = 0.5
     #                              deriv_i = deriv_max         -->  w_i = 1.0
@@ -173,20 +180,20 @@ def compute_discontinuity_score_from_intervals(x_values: np.ndarray, fx_values: 
     #       values of dx_min.  The result will be that for smaller dx_min values there will be 'wider' regions
     #       where w_i is close to 0.0 or 1.0, which then correctly reflects the fact that we can more easily
     #       distinguish 'step' vs 'non-step' intervals if dx_min is smaller.
-    c = 0.5 / ((1 / (1 + (deriv_threshold / deriv_max))) - 0.5)
+    c = 0.5 / ((1 / (1 + deriv_threshold_vs_max)) - 0.5)
 
     # --- actual computations --------------------
     score = 0.0
     for i in range(len(dx_values)):
-        dfx_i, dx_i = dfx_values[i], dx_values[i]
-        if dfx_i > 0:
-            deriv_i = dfx_i / dx_i
-            w_i_unscaled = 1 / (1 + (deriv_threshold / deriv_i))
+        dfx_rel_i = dfx_rel_values[i]
+        if dfx_rel_i > 0:
+            # this equals 1 / (1 + (deriv_threshold / deriv_i)), without dividing by dfx_rel_i, which can be tiny
+            w_i_unscaled = dfx_rel_i / (dfx_rel_i + (dx_values[i] / dx_threshold))
             w_i = 0.5 + c * (w_i_unscaled - 0.5)
             w_i = min(max(w_i, 0.0), 1.0)
-            score += w_i * (dfx_i / dfx_total)
+            score += w_i * dfx_rel_i
 
-    # score is a weighted average of w_i in [0, 1] (weights dfx_i/dfx_total sum to 1), so it is
+    # score is a weighted average of w_i in [0, 1] (weights dfx_rel_i sum to 1), so it is
     # mathematically in [0, 1]; clamp to absorb floating-point rounding at the 1.0 boundary.
     return min(max(score, 0.0), 1.0)
 
@@ -264,18 +271,13 @@ def compute_resampling_scores(
         (n-1,)-sized array of scores, one per interval.
     """
     dx_values = np.diff(x_values)
-    dfx_values = np.abs(np.diff(fx_values))
-    dfx_total = np.sum(dfx_values)
+    dfx_rel_values = np.abs(compute_signed_movement_shares(fx_values))
 
     scores = np.zeros(len(dx_values), dtype=np.float64)
     for i in range(len(dx_values)):
         if dx_values[i] > dx_min:
             dx_rel = dx_values[i] / dx_total
-            if dfx_total > 0:
-                dfx_rel = dfx_values[i] / dfx_total
-            else:
-                dfx_rel = 0.0
-            scores[i] = (dfx_rel * dfx_rel / dx_rel) + (dx_rel * dx_rel)
+            scores[i] = (dfx_rel_values[i] * dfx_rel_values[i] / dx_rel) + (dx_rel * dx_rel)
     return scores
 
 

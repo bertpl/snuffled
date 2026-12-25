@@ -6,7 +6,7 @@ import pytest
 
 from snuffled import Diagnostic, FunctionProperty, SnuffledDiagnostics, SnuffledProperties, Snuffler
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.utils.constants import FX_CLIP
+from snuffled._core.utils.constants import LARGEST_FLOAT
 from snuffled._core.utils.rng_seed import RngSeed
 
 
@@ -53,17 +53,17 @@ def _f_pole(x: float) -> float:
 # ==================================================================================================
 #  Boundary sanitize (FunctionSampler.f): NaN / +-inf never leave f(); flags are set
 # ==================================================================================================
-def test_f_clips_positive_inf_and_flags():
+def test_f_replaces_positive_inf_and_flags():
     # --- arrange / act / assert -------
     sampler = FunctionSampler(
         n_roots=100, fun=lambda x: float("inf"), x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=100
     )
-    assert sampler.f(0.0) == FX_CLIP
+    assert sampler.f(0.0) == LARGEST_FLOAT
     assert sampler.saw_inf
     assert not sampler.saw_nan
 
 
-def test_f_clips_negative_inf():
+def test_f_replaces_negative_inf_and_flags():
     sampler = FunctionSampler(
         n_roots=100,
         fun=lambda x: float("-inf"),
@@ -73,7 +73,7 @@ def test_f_clips_negative_inf():
         rng_seed=RngSeed(42),
         n_fun_samples=100,
     )
-    assert sampler.f(0.0) == -FX_CLIP
+    assert sampler.f(0.0) == -LARGEST_FLOAT
     assert sampler.saw_inf
 
 
@@ -86,12 +86,12 @@ def test_f_sanitizes_nan_and_flags():
     assert not sampler.saw_inf
 
 
-def test_f_clips_huge_finite_without_inf_flag():
+def test_f_keeps_huge_finite_value_without_flags():
     sampler = FunctionSampler(
-        n_roots=100, fun=lambda x: FX_CLIP * 10, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=100
+        n_roots=100, fun=lambda x: 1e308, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=100
     )
-    assert sampler.f(0.0) == FX_CLIP  # clipped for arithmetic safety ...
-    assert not sampler.saw_inf  # ... but a finite value is not flagged as inf
+    assert sampler.f(0.0) == 1e308
+    assert not sampler.saw_inf
     assert not sampler.saw_nan
 
 
@@ -118,7 +118,7 @@ def test_extract_all_inf_completes_and_flags():
 
 
 def test_extract_all_pole_has_finite_discontinuity():
-    # without clipping +-inf to +-FX_CLIP, the pole would make the discontinuity score NaN
+    # without replacing +-inf by +-LARGEST_FLOAT, the pole would make the discontinuity score NaN
     # --- act --------------------------
     props = Snuffler(fun=_f_pole, x_min=-1.0, x_max=1.0, dx=1e-9, seed=42).extract_all()
 
