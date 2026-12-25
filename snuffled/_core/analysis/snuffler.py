@@ -15,7 +15,7 @@ class Snuffler:
     """Analyze a function on an interval, and score the properties that make its roots hard to find.
 
     Non-finite function values are handled at the sampling boundary so analysis never crashes:
-      - ``+-inf`` is replaced by the largest float of the same sign and still characterized (a pole reads as
+      - ``+-inf`` is replaced by the largest float of the same sign and still characterized (a pole is scored as
         discontinuous);
         ``INF_VALUES_DETECTED`` flags that it occurred.
       - ``NaN`` sets ``NAN_VALUES_DETECTED`` and, per contract, leaves every *other* metric unspecified

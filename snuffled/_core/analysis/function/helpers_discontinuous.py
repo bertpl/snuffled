@@ -167,7 +167,7 @@ def compute_discontinuity_score_from_intervals(x_values: np.ndarray, fx_values: 
     # Only ratios of derivatives are needed, and dfx_total cancels out of them. None of these derivatives is computed,
     # because they can overflow or underflow.
     dx_threshold = math.sqrt(dx_total) * math.sqrt(dx_min)
-    deriv_threshold_vs_max = math.sqrt(dx_min / dx_total)
+    deriv_threshold_max_ratio = math.sqrt(dx_min / dx_total)
     # we now compute 'c' such that deriv_i = deriv_mean        -->  w_i = 0.0
     #                              deriv_i = deriv_threshold   -->  w_i = 0.5
     #                              deriv_i = deriv_max         -->  w_i = 1.0
@@ -180,14 +180,14 @@ def compute_discontinuity_score_from_intervals(x_values: np.ndarray, fx_values: 
     #       values of dx_min.  The result will be that for smaller dx_min values there will be 'wider' regions
     #       where w_i is close to 0.0 or 1.0, which then correctly reflects the fact that we can more easily
     #       distinguish 'step' vs 'non-step' intervals if dx_min is smaller.
-    c = 0.5 / ((1 / (1 + deriv_threshold_vs_max)) - 0.5)
+    c = 0.5 / ((1 / (1 + deriv_threshold_max_ratio)) - 0.5)
 
     # --- actual computations --------------------
     score = 0.0
     for i in range(len(dx_values)):
         dfx_rel_i = dfx_rel_values[i]
         if dfx_rel_i > 0:
-            # this equals 1 / (1 + (deriv_threshold / deriv_i)), without dividing by dfx_rel_i, which can be tiny
+            # w_i_unscaled = 1 / (1 + (deriv_threshold / deriv_i)), without dividing by dfx_rel_i, which can be tiny
             w_i_unscaled = dfx_rel_i / (dfx_rel_i + (dx_values[i] / dx_threshold))
             w_i = 0.5 + c * (w_i_unscaled - 0.5)
             w_i = min(max(w_i, 0.0), 1.0)

@@ -15,8 +15,8 @@ def non_monotonicity_score(fx_values: np.ndarray, fx_diff_signs: np.ndarray) -> 
       - number of up/down flips              (>=50% of samples have flips = 1.0).
 
     Args:
-        fx_values: The samples of f, in order of x. Every difference between consecutive samples counts in the first
-            score, including those no larger than rounding errors.
+        fx_values: The samples of f, in order of x. Every difference between consecutive samples counts in the up/down
+            ratio in terms of f(x), including differences no larger than rounding errors.
         fx_diff_signs: The sign of each difference between consecutive samples, which is -1 or 1, but 0 for a difference
             that is no larger than rounding errors. There must be at least 2 elements.
     """
@@ -28,13 +28,14 @@ def non_monotonicity_score(fx_values: np.ndarray, fx_diff_signs: np.ndarray) -> 
 
 
 @numba.njit(inline="always")
-def non_monotonicity_score_up_down_fx(fx_diff: np.ndarray) -> float:
+def non_monotonicity_score_up_down_fx(signed_movement_shares: np.ndarray) -> float:
     """Return the smaller of the total movements up and down, divided by the larger one.
 
-    Only the ratios between the elements of `fx_diff` matter, so they can also be shares of the total movement.
+    Only the ratios between the elements of `signed_movement_shares` matter, so the differences between consecutive
+    values of f give the same score.
     """
-    total_up_fx = sum(np.maximum(0, fx_diff))
-    total_down_fx = sum(np.maximum(0, -fx_diff))
+    total_up_fx = sum(np.maximum(0, signed_movement_shares))
+    total_down_fx = sum(np.maximum(0, -signed_movement_shares))
     if (total_up_fx == 0.0) or (total_down_fx == 0.0):
         return 0.0
     else:

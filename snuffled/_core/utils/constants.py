@@ -10,8 +10,7 @@ EPS = sys.float_info.epsilon  # 2**-52 for float64
 # smallest positive float.
 SMALLEST_NORMAL_FLOAT = sys.float_info.min
 
-# LARGEST_FLOAT is the largest finite float (just below 2**1024 for float64).
-LARGEST_FLOAT = sys.float_info.max
+LARGEST_FLOAT = sys.float_info.max  # just below 2**1024 for float64
 
 # ==================================================================================================
 #  Sample counts

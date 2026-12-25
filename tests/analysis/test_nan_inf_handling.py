@@ -51,48 +51,33 @@ def _f_pole(x: float) -> float:
 
 
 # ==================================================================================================
-#  Boundary sanitize (FunctionSampler.f): NaN / +-inf never leave f(); flags are set
+#  FunctionSampler.f() replaces NaN and +-inf by finite values, and sets flags
 # ==================================================================================================
-def test_f_replaces_positive_inf_and_flags():
-    # --- arrange / act / assert -------
+@pytest.mark.parametrize(
+    "raw_value, expected_value, saw_nan, saw_inf",
+    [
+        (math.nan, LARGEST_FLOAT, True, False),
+        (math.inf, LARGEST_FLOAT, False, True),
+        (-math.inf, -LARGEST_FLOAT, False, True),
+        (1e308, 1e308, False, False),
+    ],
+)
+def test_f_replaces_and_flags_only_non_finite_values(
+    raw_value: float, expected_value: float, saw_nan: bool, saw_inf: bool
+):
+    """f() replaces and flags NaN and +-inf, and returns a huge finite value unchanged."""
+    # --- arrange ----------------------
     sampler = FunctionSampler(
-        n_roots=100, fun=lambda x: float("inf"), x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=100
+        n_roots=100, fun=lambda x: raw_value, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=100
     )
-    assert sampler.f(0.0) == LARGEST_FLOAT
-    assert sampler.saw_inf
-    assert not sampler.saw_nan
 
+    # --- act --------------------------
+    value = sampler.f(0.0)
 
-def test_f_replaces_negative_inf_and_flags():
-    sampler = FunctionSampler(
-        n_roots=100,
-        fun=lambda x: float("-inf"),
-        x_min=-1.0,
-        x_max=1.0,
-        dx=1e-9,
-        rng_seed=RngSeed(42),
-        n_fun_samples=100,
-    )
-    assert sampler.f(0.0) == -LARGEST_FLOAT
-    assert sampler.saw_inf
-
-
-def test_f_sanitizes_nan_and_flags():
-    sampler = FunctionSampler(
-        n_roots=100, fun=lambda x: float("nan"), x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=100
-    )
-    assert math.isfinite(sampler.f(0.0))
-    assert sampler.saw_nan
-    assert not sampler.saw_inf
-
-
-def test_f_keeps_huge_finite_value_without_flags():
-    sampler = FunctionSampler(
-        n_roots=100, fun=lambda x: 1e308, x_min=-1.0, x_max=1.0, dx=1e-9, rng_seed=RngSeed(42), n_fun_samples=100
-    )
-    assert sampler.f(0.0) == 1e308
-    assert not sampler.saw_inf
-    assert not sampler.saw_nan
+    # --- assert -----------------------
+    assert value == expected_value
+    assert sampler.saw_nan == saw_nan
+    assert sampler.saw_inf == saw_inf
 
 
 # ==================================================================================================

@@ -28,10 +28,19 @@ def _f_oscillating(x: float) -> float:
 # ==================================================================================================
 #  Differences between neighboring samples
 # ==================================================================================================
-def test_extract_all_subnormal_line_completes():
-    """extract_all() returns finite values for the linear function 2e-309*x, whose values on [-1, 1] are subnormal."""
+@pytest.mark.parametrize(
+    "fun, x_min, x_max, dx",
+    [
+        (lambda x: 2e-309 * x, -1.0, 1.0, 1e-14),  # the values are subnormal
+        (lambda x: math.exp(-abs(x)), -1e5, 1.1e5, 1e-4),  # the slope in the tails is too small for a float
+    ],
+)
+def test_extract_all_completes_for_tiny_values_or_slopes(
+    fun: Callable[[float], float], x_min: float, x_max: float, dx: float
+):
+    """extract_all() returns finite values for functions whose values or slopes are tiny."""
     # --- arrange ----------------------
-    snuffler = Snuffler(lambda x: 2e-309 * x, x_min=-1.0, x_max=1.0, dx=1e-14, seed=0)
+    snuffler = Snuffler(fun, x_min=x_min, x_max=x_max, dx=dx, seed=0)
 
     # --- act --------------------------
     props = snuffler.extract_all()
@@ -70,18 +79,6 @@ def test_differences_larger_than_the_largest_float():
     assert props[FunctionProperty.DISCONTINUOUS] == pytest.approx(1.0)
     assert props[FunctionProperty.NON_MONOTONIC] == 0.0
     assert props[FunctionProperty.FLAT_INTERVALS] > 0.99
-
-
-def test_extract_all_completes_for_tiny_slopes_on_a_wide_interval():
-    """extract_all() returns finite values for exp(-|x|), whose slope in the tails is too small for a float."""
-    # --- arrange ----------------------
-    snuffler = Snuffler(lambda x: math.exp(-abs(x)), x_min=-1e5, x_max=1.1e5, dx=1e-4, seed=0)
-
-    # --- act --------------------------
-    props = snuffler.extract_all()
-
-    # --- assert -----------------------
-    assert all(math.isfinite(value) for value in props.as_array())
 
 
 # ==================================================================================================

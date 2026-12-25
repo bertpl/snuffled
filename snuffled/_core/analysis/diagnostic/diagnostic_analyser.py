@@ -71,14 +71,14 @@ class DiagnosticAnalyser(PropertyExtractor[SnuffledDiagnostics]):
             return 0.0
 
     def _extract_nan_values_detected(self) -> float:
-        # 1.0 iff the function returned NaN for a sampled point (which the boundary sanitize replaced).
+        # Return 1.0 iff the function returned NaN for a sampled point, which the function sampler then replaced.
         if self.function_sampler.saw_nan:
             return 1.0
         else:
             return 0.0
 
     def _extract_inf_values_detected(self) -> float:
-        # 1.0 iff the function returned +-inf for a sampled point (which the boundary sanitize replaced).
+        # Return 1.0 iff the function returned +-inf for a sampled point, which the function sampler then replaced.
         if self.function_sampler.saw_inf:
             return 1.0
         else:

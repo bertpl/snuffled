@@ -25,6 +25,9 @@ class FunctionSampler:
       - FunctionAnalyser
       - RootsAnalyser
       - DiagnosticAnalyser.
+
+    Every value of f that this class returns is finite, but it can be as large as the largest float. An analysis that
+    adds, subtracts or multiplies values of f therefore has to avoid overflow itself.
     """
 
     # --------------------------------------------------------------------------
@@ -117,12 +120,9 @@ class FunctionSampler:
         """Return fun(x), with a finite value in place of NaN and +-inf, so that every analysis gets only finite values.
 
         - NaN becomes LARGEST_FLOAT, and sets saw_nan: per the NAN_VALUES_DETECTED contract, all other metrics are then
-          unspecified. LARGEST_FLOAT replaces NaN, not 0.0, because MAX_ZERO_WIDTH could then report a region of NaN as
-          a region where f is exactly 0. The value is immaterial otherwise.
+          unspecified. NaN doesn't become 0.0, because MAX_ZERO_WIDTH could then report a region of NaN as a region
+          where f is exactly 0. The value is immaterial otherwise.
         - +-inf becomes +-LARGEST_FLOAT, and sets saw_inf.
-
-        Finite values are returned unchanged, up to the largest float. An analysis that adds, subtracts or multiplies
-        values of f therefore has to avoid overflow itself.
         """
         raw = float(self._fun(x))
         if math.isnan(raw):
@@ -168,7 +168,8 @@ class FunctionSampler:
 
         An element is +-inf if the difference is larger than the largest float.
         """
-        # such an infinite difference still has the right sign, and is still larger than any rounding tolerance
+        # The overflow warning is ignored, because an infinite difference still has the right sign, and is still larger
+        # than any of the fx_rounding_tolerances.
         with np.errstate(over="ignore"):
             return np.diff(self.fx_values)
 
@@ -193,6 +194,14 @@ class FunctionSampler:
         rounding errors alone can cause such a difference.
         """
         return np.abs(self.fx_diff_values) <= self.fx_rounding_tolerances[:-1] + self.fx_rounding_tolerances[1:]
+
+    @property
+    def fx_diff_signs(self) -> np.ndarray:
+        """Each element is the sign of the difference between 2 consecutive fx_values, or 0 if they can't be told apart.
+
+        `is_fx_indistinguishable_from_next` defines which values can't be told apart.
+        """
+        return np.where(self.is_fx_indistinguishable_from_next, 0.0, np.sign(self.fx_diff_values))
 
     # --------------------------------------------------------------------------
     #  Specialized - Roots

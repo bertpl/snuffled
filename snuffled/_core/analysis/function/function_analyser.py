@@ -104,11 +104,7 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         """Return the non-monotonicity score, with sign 0 for each difference no larger than rounding errors."""
         return non_monotonicity_score(
             fx_values=self.function_sampler.fx_values,
-            fx_diff_signs=np.where(
-                self.function_sampler.is_fx_indistinguishable_from_next,
-                0.0,
-                np.sign(self.function_sampler.fx_diff_values),
-            ),
+            fx_diff_signs=self.function_sampler.fx_diff_signs,
         )
 
     def _extract_flat_intervals(self) -> float:
