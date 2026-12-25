@@ -57,7 +57,6 @@ dev = [
     { include-group = "test" },
     { include-group = "wheel-check" },
     "genbadge[all]>=1.1.2",
-    "matplotlib>=3.10.5",
     "pre-commit>=4.0",
     # exact tool versions are pinned by the tracked uv.lock (used by pre-commit,
     # `make lint`, and CI); these ranges just set the floor.
