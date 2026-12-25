@@ -10,12 +10,14 @@ from .function_sampler import FunctionSampler
 from .random_sub_intervals import RandomSubIntervals
 
 # RandomSubIntervalSampler samples 1 sub-interval per _N_FUN_SAMPLES_PER_ADDED_SUB_INTERVAL samples of the sample grid.
-# Each sub-interval takes 2 function evaluations on top of those of the sample grid.
+# Each sub-interval takes 3 function evaluations on top of those of the sample grid.
 _N_FUN_SAMPLES_PER_ADDED_SUB_INTERVAL = 5
 
 
 class RandomSubIntervalSampler:
-    """`RandomSubIntervalSampler` samples the function at the ends of random sub-intervals, and keeps the samples.
+    """`RandomSubIntervalSampler` samples the function at 3 points of random sub-intervals, and keeps the samples.
+
+    The 3 points are the 2 ends of the sub-interval and its inner point, which lies at a random place between them.
 
     The widths of the sub-intervals are spread evenly on a logarithmic scale, so that widths of 1 to 10 times the
     smallest width count as much in an average over the sub-intervals as widths of 10 to 100 times the smallest width.
@@ -29,7 +31,7 @@ class RandomSubIntervalSampler:
     def __init__(self, function_sampler: FunctionSampler, rng_seed: RngSeed, *, min_width: float) -> None:
         """Set up the sampling of sub-intervals from `min_width` up to the width of the whole interval.
 
-        `rng_seed` determines the widths and the places of the sub-intervals.
+        `rng_seed` determines the widths and the places of the sub-intervals, and the places of their inner points.
         """
         self.function_sampler = function_sampler
         self._min_width = min_width
@@ -62,12 +64,19 @@ class RandomSubIntervalSampler:
         x_left = np.minimum(x_left, x_max)
         x_right = np.minimum(x_left + widths, x_max)
 
+        # --- inner points -----------------------
+        relative_inner_places = np.array([rand_float64(self._rng_state) for _ in range(n_sub_intervals)])
+        # rounding can put an inner point just outside its sub-interval
+        x_inner = np.minimum(x_left + (x_right - x_left) * relative_inner_places, x_right)
+
         # --- samples ----------------------------
         return RandomSubIntervals(
             x_min=x_min,
             x_max=x_max,
             x_left=x_left,
             x_right=x_right,
+            x_inner=x_inner,
             fx_left=np.array(self.function_sampler.f(x_left.tolist()), dtype=np.float64),
             fx_right=np.array(self.function_sampler.f(x_right.tolist()), dtype=np.float64),
+            fx_inner=np.array(self.function_sampler.f(x_inner.tolist()), dtype=np.float64),
         )

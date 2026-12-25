@@ -15,11 +15,18 @@ class FunctionProperty(StrEnum):
           interval. The score is higher if those roots are clustered in a small part of the interval.
         - The score is 0 if the samples show at most 1 sign change, and 1 if the interval owned by each analyzed root is
           at most `dx` wide.
-    - NON_MONOTONIC: how much f moves back and forth. The score is 1 if f moves up as much as it moves down, and
-      changes direction at least at every second sample.
-        - A difference between neighboring samples that is no larger than rounding errors is skipped when the changes of
-          direction are counted, but it does count in how far f moves up or down. A function that is constant except for
-          rounding errors can therefore score above 0.
+    - NON_MONOTONIC: how often f reverses direction, and how far compared to its size. The score compares f at a random
+      point inside random parts of the whole interval with f at the 2 ends of the same part.
+        - A part counts as a reversal if f at the inner point lies above or below both end values. Its size is
+          |f_inner - f_end| / (|f_inner| + |f_end|), where f_end is the end value closest to f_inner. That is 1/3 if one
+          value is twice the other, and 1 if they have opposite signs or if one of them is 0. Any other part counts as
+          0, and so does a difference that is no larger than rounding errors.
+        - The score is sqrt(average / (2/3)), limited to values from 0 to 1. The value 2/3 is the average for random
+          values whose sizes differ enormously.
+        - The score is 0 for a function that only rises or only falls, however unevenly it does so.
+        - A single narrow dip or peak gives a low score, however deep it is, because few parts notice it.
+        - The parts are those of HIGH_DYNAMIC_RANGE. A part is left out if f has opposite signs at its 2 ends, so that a
+          pole such as 1/x scores 0. The score is 0 if every part is left out.
     - HIGH_DYNAMIC_RANGE: how much more the size of f differs from place to place than it does for a line. The score
       compares |f| at the 2 ends of random parts of the whole interval, by the number of times that the smaller value
       has to double to reach the larger one.

@@ -9,7 +9,11 @@ from snuffled._core.models import FunctionProperty, SnuffledFunctionProperties
 from snuffled._core.models.root_analysis import Root
 
 from .helpers_discontinuous import discontinuity_score
-from .helpers_non_monotonic import non_monotonicity_score
+
+# _AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES is the `avg_relative_reversal` of random values whose sizes differ enormously.
+# The value at the inner point is equally likely to be the lowest, the middle or the highest of the 3 values of a
+# sub-interval, so it lies outside the 2 end values in 2 of 3 cases. The relative reversal is then almost 1.
+_AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES = 2 / 3
 
 
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
@@ -101,11 +105,13 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         return min(float(np.mean(n_halvings_to_owned_interval)) / math.log2(whole_interval_width / dx), 1.0)
 
     def _extract_non_monotonic(self) -> float:
-        """Return the non-monotonicity score, with sign 0 for each difference no larger than rounding errors."""
-        return non_monotonicity_score(
-            fx_values=self.function_sampler.fx_values,
-            fx_diff_signs=self.function_sampler.fx_diff_signs,
-        )
+        """Return the average relative reversal of f as a share of that of random values, on a square-root scale.
+
+        `RandomSubIntervals` defines the relative reversal. On the square-root scale, equal steps in the score multiply
+        the function evaluations of a solver by roughly equal factors.
+        """
+        avg_relative_reversal = self._random_sub_interval_sampler.random_sub_intervals.avg_relative_reversal
+        return min(math.sqrt(avg_relative_reversal / _AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES), 1.0)
 
     def _extract_flat_intervals(self) -> float:
         """Return the share of the pairs of neighboring grid samples whose 2 function values can't be told apart."""

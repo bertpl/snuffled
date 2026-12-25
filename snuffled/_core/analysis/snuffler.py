@@ -41,8 +41,8 @@ class Snuffler:
         analysis leaves the global states of `random` and NumPy unchanged.
 
         `n_fun_samples` is the number of samples across the whole interval. It also determines how often the function is
-        sampled around each root, and at the ends of random parts of the interval. The samples around the roots and at
-        those ends are extra evaluations on top of `n_fun_samples`.
+        sampled around each root, and at 3 points of random parts of the interval. The samples around the roots and in
+        those parts are extra evaluations on top of `n_fun_samples`.
 
         If the function has few roots, a higher `n_fun_samples` makes its root scores vary less with `seed`.
 

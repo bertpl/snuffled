@@ -27,8 +27,15 @@ def test_random_sub_interval_sampler_n_sub_intervals(n_fun_samples: int, expecte
     sub_intervals = RandomSubIntervalSampler(function_sampler, RngSeed(43), min_width=1e-4).random_sub_intervals
 
     # --- assert -----------------------
-    assert len(sub_intervals.x_left) == len(sub_intervals.x_right) == expected_n_sub_intervals
-    assert len(sub_intervals.fx_left) == len(sub_intervals.fx_right) == expected_n_sub_intervals
+    for values in (
+        sub_intervals.x_left,
+        sub_intervals.x_right,
+        sub_intervals.x_inner,
+        sub_intervals.fx_left,
+        sub_intervals.fx_right,
+        sub_intervals.fx_inner,
+    ):
+        assert len(values) == expected_n_sub_intervals
 
 
 @pytest.mark.parametrize("min_width", [1e-6, 1e-2])
@@ -65,6 +72,23 @@ def test_random_sub_interval_sampler_places():
     # a relative place is 0 at the left edge of the whole interval, and 1 at the right edge
     relative_places = (x_left + 1.0) / (4.0 - (x_right - x_left))
     n_per_quarter, _ = np.histogram(relative_places, bins=4, range=(0.0, 1.0))
+    assert n_per_quarter == pytest.approx([500] * 4, abs=100)
+
+
+def test_random_sub_interval_sampler_inner_points():
+    """Each inner point lies at a random place in its own sub-interval, and comes with the value of f there."""
+    # --- arrange ----------------------
+    function_sampler = _new_function_sampler(lambda x: 2 * x, x_min=-1.0, x_max=3.0)
+
+    # --- act --------------------------
+    sub_intervals = RandomSubIntervalSampler(function_sampler, RngSeed(43), min_width=1e-4).random_sub_intervals
+
+    # --- assert -----------------------
+    x_left, x_right, x_inner = sub_intervals.x_left, sub_intervals.x_right, sub_intervals.x_inner
+    assert np.all((x_left <= x_inner) & (x_inner <= x_right))
+    assert np.array_equal(sub_intervals.fx_inner, 2 * x_inner)
+    # a relative place is 0 at the left end of the sub-interval, and 1 at the right end
+    n_per_quarter, _ = np.histogram((x_inner - x_left) / (x_right - x_left), bins=4, range=(0.0, 1.0))
     assert n_per_quarter == pytest.approx([500] * 4, abs=100)
 
 

@@ -3,10 +3,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from snuffled._core.utils.rounding import are_indistinguishable
+
 
 @dataclass(frozen=True, eq=False, kw_only=True)
 class RandomSubIntervals:
-    """`RandomSubIntervals` holds random parts of the whole interval, and the values of f at the 2 ends of each part.
+    """`RandomSubIntervals` holds random parts of the whole interval, and the values of f at 3 points of each part.
+
+    The 3 points are the 2 ends of the sub-interval and its inner point, which lies at a random place between them.
 
     The number of doublings of a sub-interval says how many times the smaller |f| at its 2 ends has to double to reach
     the larger one. The prefix `d_avg_` stands for the average number of doublings over the sub-intervals:
@@ -20,6 +24,9 @@ class RandomSubIntervals:
     A sub-interval with an end at which f is exactly 0 is left out of all 3 averages, because its number of doublings is
     infinite. The averages are 0.0 if every sub-interval is left out.
 
+    The relative reversal of a sub-interval says how far f moves in one direction and then back, compared to the size of
+    f. `avg_relative_reversal` is the average over the sub-intervals.
+
     Each array has 1 value per sub-interval.
     """
 
@@ -28,8 +35,10 @@ class RandomSubIntervals:
     x_max: float
     x_left: np.ndarray
     x_right: np.ndarray
+    x_inner: np.ndarray
     fx_left: np.ndarray
     fx_right: np.ndarray
+    fx_inner: np.ndarray
 
     # --------------------------------------------------------------------------
     #  Main API
@@ -87,6 +96,41 @@ class RandomSubIntervals:
         """
         relative_widths = (self.x_right - self.x_left) / (self.x_max - self.x_min)
         return self._average_where_f_is_nonzero(sys.float_info.max_exp * relative_widths)
+
+    @property
+    def avg_relative_reversal(self) -> float:
+        """Return the average relative reversal of f, which lies between 0 and 1.
+
+        If f at the inner point lies outside the range between the 2 end values, f has reversed its direction. The
+        relative reversal is then |fx_inner - fx_closest_end| / (|fx_inner| + |fx_closest_end|), where fx_closest_end is
+        the end value that differs least from fx_inner. Otherwise, it is 0. It is also 0 if rounding errors alone can
+        cause the difference.
+
+        A sub-interval is left out if f has opposite signs at its 2 ends, because it then holds a root or a jump through
+        0. A pole such as 1/x would otherwise count as a reversal: it falls on both sides of its jump, but the jump
+        itself goes up. The average is 0.0 if every sub-interval is left out.
+        """
+        fx_lowest_end = np.minimum(self.fx_left, self.fx_right)
+        fx_highest_end = np.maximum(self.fx_left, self.fx_right)
+        fx_closest_end = np.where(self.fx_inner > fx_highest_end, fx_highest_end, fx_lowest_end)
+        is_outside_ends = (self.fx_inner < fx_lowest_end) | (self.fx_inner > fx_highest_end)
+        is_reversal = is_outside_ends & ~are_indistinguishable(self.fx_inner, fx_closest_end)
+
+        # Both values are divided by the larger |f| of the 2, so that their difference and sum can't overflow. That |f|
+        # is above 0, because the 2 values differ.
+        largest_abs_fx = np.maximum(np.abs(self.fx_inner[is_reversal]), np.abs(fx_closest_end[is_reversal]))
+        scaled_fx_inner = self.fx_inner[is_reversal] / largest_abs_fx
+        scaled_fx_closest_end = fx_closest_end[is_reversal] / largest_abs_fx
+        relative_reversals = np.zeros(len(self.fx_inner))
+        relative_reversals[is_reversal] = np.abs(scaled_fx_inner - scaled_fx_closest_end) / (
+            np.abs(scaled_fx_inner) + np.abs(scaled_fx_closest_end)
+        )
+
+        has_opposite_signs_at_ends = (fx_lowest_end < 0.0) & (fx_highest_end > 0.0)
+        if np.all(has_opposite_signs_at_ends):
+            return 0.0
+        else:
+            return float(np.mean(relative_reversals[~has_opposite_signs_at_ends]))
 
     # --------------------------------------------------------------------------
     #  Helpers
