@@ -54,7 +54,7 @@ def _f_pole(x: float) -> float:
 #  FunctionSampler.f() replaces NaN and +-inf by finite values, and sets flags
 # ==================================================================================================
 @pytest.mark.parametrize(
-    "raw_value, expected_value, saw_nan, saw_inf",
+    "raw_value, expected_value, expected_saw_nan, expected_saw_inf",
     [
         (math.nan, LARGEST_FLOAT, True, False),
         (math.inf, LARGEST_FLOAT, False, True),
@@ -63,7 +63,7 @@ def _f_pole(x: float) -> float:
     ],
 )
 def test_f_replaces_and_flags_only_non_finite_values(
-    raw_value: float, expected_value: float, saw_nan: bool, saw_inf: bool
+    raw_value: float, expected_value: float, expected_saw_nan: bool, expected_saw_inf: bool
 ):
     """f() replaces and flags NaN and +-inf, and returns a huge finite value unchanged."""
     # --- arrange ----------------------
@@ -76,8 +76,8 @@ def test_f_replaces_and_flags_only_non_finite_values(
 
     # --- assert -----------------------
     assert value == expected_value
-    assert sampler.saw_nan == saw_nan
-    assert sampler.saw_inf == saw_inf
+    assert sampler.saw_nan == expected_saw_nan
+    assert sampler.saw_inf == expected_saw_inf
 
 
 # ==================================================================================================
@@ -103,6 +103,7 @@ def test_extract_all_inf_completes_and_flags():
 
 
 def test_extract_all_pole_has_finite_discontinuity():
+    """Every property is finite for a function with a pole, and its discontinuity score is close to 1."""
     # without replacing +-inf by +-LARGEST_FLOAT, the pole would make the discontinuity score NaN
     # --- act --------------------------
     props = Snuffler(fun=_f_pole, x_min=-1.0, x_max=1.0, dx=1e-9, seed=42).extract_all()

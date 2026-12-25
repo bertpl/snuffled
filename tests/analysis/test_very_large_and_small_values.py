@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 import pytest
 
-from snuffled import FunctionProperty, RootProperty, Snuffler
+from snuffled import FunctionProperty, Snuffler
 from snuffled._core.utils.constants import LARGEST_FLOAT
 
 
@@ -26,12 +26,13 @@ def _f_oscillating(x: float) -> float:
 
 
 # ==================================================================================================
-#  Differences between neighboring samples
+#  Properties of functions with very large or very small values
 # ==================================================================================================
 @pytest.mark.parametrize(
     "fun, x_min, x_max, dx",
     [
         (lambda x: 2e-309 * x, -1.0, 1.0, 1e-14),  # the values are subnormal
+        (lambda x: 2.0**-1040 * _f_oscillating(x), -1.0, 1.0, 1e-14),  # the values near each root are subnormal
         (lambda x: math.exp(-abs(x)), -1e5, 1.1e5, 1e-4),  # the slope in the tails is too small for a float
     ],
 )
@@ -79,18 +80,3 @@ def test_differences_larger_than_the_largest_float():
     assert props[FunctionProperty.DISCONTINUOUS] == pytest.approx(1.0)
     assert props[FunctionProperty.NON_MONOTONIC] == 0.0
     assert props[FunctionProperty.FLAT_INTERVALS] > 0.99
-
-
-# ==================================================================================================
-#  Samples around each root
-# ==================================================================================================
-def test_root_properties_of_subnormal_function_are_finite():
-    """Every root property is finite for 2**-1040 * _f_oscillating, whose values near each root are subnormal."""
-    # --- arrange ----------------------
-    snuffler = Snuffler(lambda x: 2.0**-1040 * _f_oscillating(x), x_min=-1.0, x_max=1.0, dx=1e-14, seed=0)
-
-    # --- act --------------------------
-    props = snuffler.extract_all()
-
-    # --- assert -----------------------
-    assert all(math.isfinite(props[prop]) for prop in RootProperty)

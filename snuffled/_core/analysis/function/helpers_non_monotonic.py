@@ -31,8 +31,9 @@ def non_monotonicity_score(fx_values: np.ndarray, fx_diff_signs: np.ndarray) -> 
 def non_monotonicity_score_up_down_fx(signed_movement_shares: np.ndarray) -> float:
     """Return the smaller of the total movements up and down, divided by the larger one.
 
-    Only the ratios between the elements of `signed_movement_shares` matter, so the differences between consecutive
-    values of f give the same score.
+    Each element of `signed_movement_shares` is the difference between 2 consecutive values of f, divided by the total
+    up-and-down movement of f. That division doesn't change the score, because it scales the movements up and down by
+    the same factor.
     """
     total_up_fx = sum(np.maximum(0, signed_movement_shares))
     total_down_fx = sum(np.maximum(0, -signed_movement_shares))

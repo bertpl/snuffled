@@ -20,8 +20,10 @@ def compute_signed_movement_shares(fx_values: np.ndarray) -> np.ndarray:
     """
     # --- scale ----------------------------------
     # The scale is a power of 2, so that multiplying by it adds no rounding errors. It brings the largest |f| to between
-    # 0.5 and 1, so that nothing below can overflow. If all values of f are tiny, that scale can be too large for a
-    # float, so its exponent is limited, and the largest |f| then stays below 0.5.
+    # 0.5 and 1, so that nothing below can overflow.
+    #
+    # If all values of f are tiny, that scale can be too large for a float, so its exponent is limited, and the largest
+    # |f| then stays below 0.5.
     #
     # The loops below avoid the temporary arrays that the equivalent NumPy calls would allocate, because the
     # discontinuity score calls this function in every iteration of its sampling.
