@@ -1,7 +1,7 @@
 import numpy as np
 
-from snuffled._core.analysis._function_sampler import FunctionSampler
-from snuffled._core.analysis._property_extractor import PropertyExtractor
+from snuffled._core.analysis.extraction import PropertyExtractor
+from snuffled._core.analysis.sampling import FunctionSampler
 from snuffled._core.models.properties import Diagnostic, SnuffledDiagnostics
 
 
@@ -63,7 +63,7 @@ class DiagnosticAnalyser(PropertyExtractor[SnuffledDiagnostics]):
         return max((root.width for root in self.function_sampler.roots), default=0.0)
 
     def _extract_no_zeros_detected(self) -> float:
-        root_intervals, _no_root_intervals = self.function_sampler.candidate_root_intervals
+        root_intervals = self.function_sampler.candidate_root_intervals
         if len(root_intervals) == 0:
             # no candidate intervals to find roots
             return 1.0

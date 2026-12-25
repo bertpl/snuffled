@@ -1,6 +1,6 @@
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.function import FunctionAnalyser
 from snuffled._core.utils.rng_seed import RngSeed
+from tests.analysis.helpers import new_function_analyser
 
 
 def test_function_analyser_extract_all():
@@ -15,7 +15,7 @@ def test_function_analyser_extract_all():
         n_fun_samples=1000,
         rel_tol_scale=10.0,
     )
-    analyser = FunctionAnalyser(sampler)
+    analyser = new_function_analyser(sampler)
 
     # --- act --------------------------
     _ = analyser.extract_all()

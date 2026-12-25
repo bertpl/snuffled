@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.analysis.function import FunctionAnalyser
 from snuffled._core.models import FunctionProperty
 from snuffled._core.utils.rng_seed import RngSeed
+from tests.analysis.helpers import new_function_analyser
 from tests.helpers import is_sorted_with_tolerance, noise_from_float
 
 
@@ -115,7 +115,7 @@ def test_function_analyser_flat_intervals(fun: Callable[[float], float], min_sco
         n_fun_samples=10000,
         rel_tol_scale=10.0,
     )
-    analyser = FunctionAnalyser(sampler)
+    analyser = new_function_analyser(sampler)
 
     # --- act --------------------------
     flat_score = analyser.extract_property(FunctionProperty.FLAT_INTERVALS)
@@ -139,7 +139,7 @@ def test_function_analyser_flat_intervals_trend_1():
 
     # --- act --------------------------
     scores = [
-        FunctionAnalyser(
+        new_function_analyser(
             FunctionSampler(
                 n_roots=100,
                 fun=get_f_relu(x0),
@@ -177,7 +177,7 @@ def test_function_analyser_flat_intervals_trend_2():
 
     # --- act --------------------------
     scores = [
-        FunctionAnalyser(
+        new_function_analyser(
             FunctionSampler(
                 n_roots=100,
                 fun=get_f_exp(c),
@@ -215,7 +215,7 @@ def test_function_analyser_flat_intervals_trend_3():
     # --- act --------------------------
     c_values = [10**e for e in np.linspace(10, -20, 100)]
     scores = [
-        FunctionAnalyser(
+        new_function_analyser(
             FunctionSampler(
                 n_roots=100,
                 fun=get_f_noisy_exp(_c=c),

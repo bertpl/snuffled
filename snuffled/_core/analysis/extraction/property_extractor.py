@@ -1,8 +1,7 @@
 from abc import ABC, abstractmethod
 
+from snuffled._core.analysis.sampling import FunctionSampler
 from snuffled._core.models import NamedArray
-
-from ._function_sampler import FunctionSampler
 
 
 class PropertyExtractor[NamedArrayT: NamedArray](ABC):

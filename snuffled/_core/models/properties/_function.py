@@ -6,9 +6,15 @@ from snuffled._core.models.base import NamedArray
 class FunctionProperty(StrEnum):
     """Each member names a score from 0 to 1 that describes 1 property of a function on the whole interval.
 
-    - MANY_ZEROES: how many zeroes f has, estimated from its sign changes. The score is 0 for at most 1 zero, and rises
-      with the logarithm of the number of zeroes. It is 1 if the zeroes are on average only `dx` apart, where `dx`
-      is the argument of `Snuffler`.
+    - MANY_ZEROES: how small the interval owned by each root is, compared to the whole interval. The interval owned by a
+      root holds the points that are closer to that root than to any other sign change of f.
+        - Bisection halves the whole interval until its width is `dx`, an argument of `Snuffler`. The score is the share
+          of those halvings that are needed to reach the width of the interval owned by a root, averaged over the
+          analyzed roots.
+        - For n evenly spread roots, the score is log(n) / log(width / dx), where width is the width of the whole
+          interval. The score is higher if those roots are clustered in a small part of the interval.
+        - The score is 0 if the samples show at most 1 sign change, and 1 if the interval owned by each analyzed root is
+          at most `dx` wide.
     - NON_MONOTONIC: how much f moves back and forth. The score is 1 if f moves up as much as it moves down, and
       changes direction at least at every second sample.
     - NONLINEAR: how much more |f| differs between 2 points on either side of a root than it does for a line through
