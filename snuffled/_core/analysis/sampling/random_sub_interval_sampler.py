@@ -64,7 +64,10 @@ class RandomSubIntervalSampler:
 
         # --- samples ----------------------------
         return RandomSubIntervals(
-            widths=widths,
+            x_min=x_min,
+            x_max=x_max,
+            x_left=x_left,
+            x_right=x_right,
             fx_left=np.array(self.function_sampler.f(x_left.tolist()), dtype=np.float64),
             fx_right=np.array(self.function_sampler.f(x_right.tolist()), dtype=np.float64),
         )

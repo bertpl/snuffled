@@ -27,8 +27,8 @@ def test_random_sub_interval_sampler_n_sub_intervals(n_fun_samples: int, expecte
     sub_intervals = RandomSubIntervalSampler(function_sampler, RngSeed(43), min_width=1e-4).random_sub_intervals
 
     # --- assert -----------------------
-    assert len(sub_intervals.widths) == len(sub_intervals.fx_left) == len(sub_intervals.fx_right)
-    assert len(sub_intervals.widths) == expected_n_sub_intervals
+    assert len(sub_intervals.x_left) == len(sub_intervals.x_right) == expected_n_sub_intervals
+    assert len(sub_intervals.fx_left) == len(sub_intervals.fx_right) == expected_n_sub_intervals
 
 
 @pytest.mark.parametrize("min_width", [1e-6, 1e-2])
@@ -38,29 +38,32 @@ def test_random_sub_interval_sampler_widths(min_width: float):
     function_sampler = _new_function_sampler(lambda x: x, x_min=-1.0, x_max=3.0)
 
     # --- act --------------------------
-    widths = RandomSubIntervalSampler(function_sampler, RngSeed(43), min_width=min_width).random_sub_intervals.widths
+    sub_intervals = RandomSubIntervalSampler(function_sampler, RngSeed(43), min_width=min_width).random_sub_intervals
 
     # --- assert -----------------------
-    assert np.all((widths >= min_width * (1 - 1e-12)) & (widths <= 4.0))
+    widths = sub_intervals.x_right - sub_intervals.x_left
+    assert np.all((widths >= min_width * (1 - 1e-9)) & (widths <= 4.0))
     log2_widths = np.log2(widths)
     n_per_quarter, _ = np.histogram(log2_widths, bins=4, range=(math.log2(min_width), 2.0))
     assert n_per_quarter == pytest.approx([500] * 4, abs=1)
 
 
 def test_random_sub_interval_sampler_places():
-    """The 2 values of f belong to the ends of a sub-interval that lies at a random place in the whole interval."""
+    """Each sub-interval lies at a random place in the whole interval, and holds the values of f at its own 2 ends."""
     # --- arrange ----------------------
-    function_sampler = _new_function_sampler(lambda x: x, x_min=-1.0, x_max=3.0)
+    function_sampler = _new_function_sampler(lambda x: 2 * x, x_min=-1.0, x_max=3.0)
 
     # --- act --------------------------
     sub_intervals = RandomSubIntervalSampler(function_sampler, RngSeed(43), min_width=1e-4).random_sub_intervals
 
     # --- assert -----------------------
-    x_left, x_right = sub_intervals.fx_left, sub_intervals.fx_right  # f(x) = x, so these values are the ends
-    assert np.all((x_left >= -1.0) & (x_right <= 3.0))
-    assert x_right - x_left == pytest.approx(sub_intervals.widths, abs=1e-14)
+    assert (sub_intervals.x_min, sub_intervals.x_max) == (-1.0, 3.0)
+    x_left, x_right = sub_intervals.x_left, sub_intervals.x_right
+    assert np.all((x_left >= -1.0) & (x_left < x_right) & (x_right <= 3.0))
+    assert np.array_equal(sub_intervals.fx_left, 2 * x_left)
+    assert np.array_equal(sub_intervals.fx_right, 2 * x_right)
     # a relative place is 0 at the left edge of the whole interval, and 1 at the right edge
-    relative_places = (x_left + 1.0) / (4.0 - sub_intervals.widths)
+    relative_places = (x_left + 1.0) / (4.0 - (x_right - x_left))
     n_per_quarter, _ = np.histogram(relative_places, bins=4, range=(0.0, 1.0))
     assert n_per_quarter == pytest.approx([500] * 4, abs=100)
 
