@@ -23,8 +23,7 @@ class SingleRootAnalyser:
     of distances to the root whose far end is twice its near end.
 
     A score is the average strength over the halvings in the neighborhood of the root, which runs from a distance of
-    `dx` to a distance of `AnalysisScales.boundary`, halfway between `dx` and the width of the whole interval on a
-    logarithmic axis.
+    `dx` to a distance of `AnalysisScales.boundary`.
 
     A solver that halves its interval in every iteration passes through each halving in the neighborhood once, so the
     score grows with the number of iterations that the property affects.
@@ -45,7 +44,7 @@ class SingleRootAnalyser:
     #  Constructor
     # --------------------------------------------------------------------------
     def __init__(self, samples_around_root: SamplesAroundRoot, analysis_scales: AnalysisScales) -> None:
-        """Set up the analysis of 1 root from the samples around it; `analysis_scales` sets its neighborhood's size."""
+        """Set up the analysis of 1 root from the samples around it; `analysis_scales` sets the neighborhood's size."""
         self._samples_around_root = samples_around_root
         self._analysis_scales = analysis_scales
 

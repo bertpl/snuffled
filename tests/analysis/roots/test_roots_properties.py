@@ -87,6 +87,12 @@ def _extract_root_props(
         (lambda x: x if x < 0 else x**3, {RootProperty.DERIVATIVE_ZERO: 0.33, RootProperty.ASYMMETRIC: 0.84}),
         # a continuous function scores as a step at all distances beyond the width of its steep part
         (lambda x: math.tanh(1e6 * x), {RootProperty.DERIVATIVE_INFINITE: 0.13, RootProperty.DISCONTINUOUS: 0.11}),
+        # these functions differ from a line only outside the neighborhood of the root, which ends at about 4.5e-5
+        (lambda x: x * (1 + 0.9 * math.sin(1000 * x)), {}),
+        (lambda x: math.exp(100 * x) - 1, {}),
+        (lambda x: math.tanh(1e3 * x), {}),
+        (lambda x: x**3 + 1e-6 * x, {}),
+        (lambda x: x if x < 1e-3 else 1e6 * x, {}),
     ],
 )
 def test_root_properties_known_answers(
@@ -112,31 +118,11 @@ def test_root_properties_irregular(seed: int):
     assert all(props[prop] <= 0.25 for prop in RootProperty if prop != RootProperty.IRREGULAR)
 
 
-@pytest.mark.parametrize(
-    "fun",
-    [
-        lambda x: x * (1 + 0.9 * math.sin(1000 * x)),
-        lambda x: math.exp(100 * x) - 1,
-        lambda x: math.tanh(1e3 * x),
-        lambda x: x**3 + 1e-6 * x,
-        lambda x: x if x < 1e-3 else 1e6 * x,
-    ],
-)
-def test_root_properties_ignore_what_lies_outside_the_neighborhood(fun: Callable[[float], float]):
-    """Every score is close to 0 for a function that differs from a line only far from its root."""
-    # --- act --------------------------
-    # with dx = 1e-9 and an interval width of 2, the neighborhood ends at a distance of 4.5e-5
-    props = _extract_root_props(lambda x: fun(x - 0.0123))
-
-    # --- assert -----------------------
-    assert props.as_array() == pytest.approx(np.zeros(len(RootProperty)), abs=0.02)
-
-
 @pytest.mark.parametrize("dx", [1e-3, 1e-2, 0.1])
 def test_root_properties_few_halvings(dx: float):
-    """The `DERIVATIVE_ZERO` score of `x**3` stays close to 2/3 if its root's neighborhood covers few halvings."""
+    """The `DERIVATIVE_ZERO` score of `x**3` stays close to 2/3 if the neighborhood of the root covers few halvings."""
     # --- act --------------------------
-    # with 10 samples, the largest dx that the sample grid allows is 0.2
+    # dx can't exceed the average spacing of the samples across the interval, so a large dx needs few samples
     props = _extract_root_props(lambda x: x**3, dx=dx, n_fun_samples=10)
 
     # --- assert -----------------------
