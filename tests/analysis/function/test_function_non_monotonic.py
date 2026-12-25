@@ -74,7 +74,7 @@ def test_function_analyser_non_monotonic_known_answers(fun: Callable[[float], fl
 #  Trends
 # ==================================================================================================
 @pytest.mark.parametrize(
-    "reversals, max_first_score, min_last_score",
+    "kwargs_per_function, max_first_score, min_last_score",
     [
         # f falls back further
         ([{"depth": d, "frequency": 100} for d in (0.03, 0.1, 0.3, 0.6, 0.9)], 0.03, 0.3),
@@ -83,11 +83,11 @@ def test_function_analyser_non_monotonic_known_answers(fun: Callable[[float], fl
     ],
 )
 def test_function_analyser_non_monotonic_rises_with_reversals(
-    reversals: list[dict[str, float]], max_first_score: float, min_last_score: float
+    kwargs_per_function: list[dict[str, float]], max_first_score: float, min_last_score: float
 ):
     """The score rises if f falls back further, and if it reverses direction more often."""
     # --- act --------------------------
-    scores = [_compute_score(lambda x, r=r: _f_with_reversals(x, **r)) for r in reversals]
+    scores = [_compute_score(lambda x, kwargs=kwargs: _f_with_reversals(x, **kwargs)) for kwargs in kwargs_per_function]
 
     # --- assert -----------------------
     assert scores == sorted(scores)

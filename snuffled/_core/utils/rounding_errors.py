@@ -14,7 +14,7 @@ def are_indistinguishable(fx_values_1: np.ndarray, fx_values_2: np.ndarray) -> n
 
     Args:
         fx_values_1: The first value of each pair. All values must be finite.
-        fx_values_2: The second value of each pair, in an array of the same length.
+        fx_values_2: The second value of each pair, in an array of the same length. All values must be finite.
     """
     # The overflow warning is ignored, because a difference that overflows to +-inf still exceeds the tolerances, so it
     # isn't mistaken for a rounding error.

@@ -9,9 +9,9 @@ from snuffled._core.utils.rounding_errors import are_indistinguishable
 
 @dataclass(frozen=True, eq=False, kw_only=True)
 class RandomSubIntervals:
-    """`RandomSubIntervals` holds random parts of the whole interval, and the values of f at 3 points of each part.
+    """`RandomSubIntervals` holds random sub-intervals of the whole interval, and f at 3 points of each sub-interval.
 
-    The 3 points are the 2 ends of the sub-interval and its inner point, which lies at a random place between them.
+    The 3 points are the 2 ends of a sub-interval and its inner point, which lies at a random place between them.
 
     The number of doublings of a sub-interval says how many times the smaller |f| at its 2 ends has to double to reach
     the larger one. The prefix `d_avg_` stands for the average number of doublings over the sub-intervals:
@@ -26,16 +26,18 @@ class RandomSubIntervals:
     infinite. The averages are 0.0 if every sub-interval is left out.
 
     The relative reversal of a sub-interval says how far f moves in one direction and then back, compared to the size of
-    f. `avg_relative_reversal` is the average over the sub-intervals.
+    f. `avg_relative_reversal` is the average over the sub-intervals, except those where f has opposite signs at the 2
+    ends.
 
     Each array has 1 value per sub-interval.
     """
 
     # AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES is the `avg_relative_reversal` of random values that all have the same sign
-    # and whose sizes differ enormously. The value at the inner point is equally likely to be the lowest, the middle or
-    # the highest of the 3 values of a sub-interval, so it lies outside the 2 end values in 2 of 3 cases. In those
-    # cases, the relative reversal is almost 1, because one of the 2 compared values is negligibly small next to the
-    # other.
+    # and whose sizes differ enormously. This average is the product of 2 factors:
+    #   - The value at the inner point lies outside the 2 end values in 2 of 3 cases, because it is equally likely to be
+    #     the lowest, the middle or the highest of the 3 values of a sub-interval.
+    #   - The relative reversal is almost 1 in those cases: it is the difference between the inner value and the closest
+    #     end value, divided by the sum of their sizes, and one of these 2 values is negligibly small next to the other.
     AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES: ClassVar[float] = 2 / 3
 
     # x_min and x_max are the ends of the whole interval
@@ -116,8 +118,8 @@ class RandomSubIntervals:
           - 0 if f has not reversed its direction, or if rounding errors alone can cause the difference.
 
         A sub-interval is left out if f has opposite signs at its 2 ends, because it then holds a root or a jump through
-        0. A pole such as that of 1/x would otherwise count as a reversal, because f falls on both sides of the pole,
-        but jumps up at the pole itself.
+        0. Otherwise, the jump of 1/x at its pole would count as a reversal, although 1/x only decreases on each side of
+        the pole.
 
         The average is 0.0 if every sub-interval is left out.
         """

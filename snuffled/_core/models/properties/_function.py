@@ -15,21 +15,24 @@ class FunctionProperty(StrEnum):
           interval. The score is higher if those roots are clustered in a small part of the interval.
         - The score is 0 if the samples show at most 1 sign change, and 1 if the interval owned by each analyzed root is
           at most `dx` wide.
-    - NON_MONOTONIC: how often f reverses direction, and how far compared to its size. For each of many random parts of
-      the whole interval, the score compares f at a random inner point with f at the 2 ends of the part.
+    - NON_MONOTONIC: how often f reverses direction, and how far compared to the size of f. For each of many random
+      parts of the whole interval, the score compares f at a random inner point with f at the 2 ends of the part.
         - A part counts as a reversal if f at the inner point, f_inner, lies above or below both end values.
         - The size of a reversal is |f_inner - f_end| / (|f_inner| + |f_end|), where f_end is the end value closest to
           f_inner. The size is 1/3 if one value is twice the other, and 1 if they have opposite signs or if one of them
           is 0.
-        - The size is 0 for any other part, and for a difference that is no larger than rounding errors.
-        - The score is sqrt(average / (2/3)), limited to values from 0 to 1, where average is the average of that size
-          over the parts. The value 2/3 is the average for random values that all have the same sign and whose sizes
-          differ enormously.
+        - The size is 0 for a part that doesn't count as a reversal, and if the difference between f_inner and f_end is
+          no larger than rounding errors.
+        - The score is sqrt(avg_size / (2/3)), limited to values from 0 to 1, where avg_size is the average size of a
+          reversal over the parts, including those of size 0. The value 2/3 is the avg_size of random values that all
+          have the same sign and whose sizes differ enormously.
         - The score is 0 for a function that only rises or only falls, however unevenly it does so.
         - A single narrow dip or peak gives a low score, however deep it is, because few parts have their inner
           point in it.
-        - The parts are those of HIGH_DYNAMIC_RANGE. A part is left out if f has opposite signs at its 2 ends, so that a
-          pole such as 1/x scores 0. The score is 0 if every part is left out.
+        - The parts are the same as those of HIGH_DYNAMIC_RANGE, whose description below gives their widths.
+        - A part is left out if f has opposite signs at its 2 ends. Otherwise 1/x would score above 0, because its jump
+          at the pole would count as a reversal, although 1/x only falls on each side of the pole. The score is 0 if
+          every part is left out.
     - HIGH_DYNAMIC_RANGE: how much more the size of f differs from place to place than it does for a line. The score
       compares |f| at the 2 ends of random parts of the whole interval, by the number of times that the smaller value
       has to double to reach the larger one.

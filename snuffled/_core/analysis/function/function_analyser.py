@@ -102,14 +102,14 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     def _extract_non_monotonic(self) -> float:
         """Return sqrt(average relative reversal of f / average relative reversal of random values), at most 1.
 
-        `RandomSubIntervals` defines both averages. Because of the square root, equal steps in the score multiply the
-        function evaluations of a solver by roughly equal factors.
+        `RandomSubIntervals` defines both averages. The square root is chosen so that raising the score by a fixed
+        amount multiplies the function evaluations of a solver by a roughly fixed factor.
         """
         sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
-        share_of_random_values = (
+        ratio_to_random_values = (
             sub_intervals.avg_relative_reversal / sub_intervals.AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES
         )
-        return min(math.sqrt(share_of_random_values), 1.0)
+        return min(math.sqrt(ratio_to_random_values), 1.0)
 
     def _extract_flat_intervals(self) -> float:
         """Return the share of the pairs of neighboring grid samples whose 2 function values can't be told apart."""
