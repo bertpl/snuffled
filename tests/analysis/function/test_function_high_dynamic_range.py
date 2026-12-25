@@ -23,7 +23,7 @@ def _compute_score(fun: Callable[[float], float], *, dx: float = 1e-9) -> float:
 # ==================================================================================================
 @pytest.mark.parametrize("n_doublings", [32, 64, 256])
 def test_function_analyser_high_dynamic_range_exponential(n_doublings: int):
-    """An exponential with half as many doublings as another scores lower by the same step, wherever it lies."""
+    """The score of an exponential rises by equal amounts each time its doublings double, up to 1 at 1024 doublings."""
     # --- act --------------------------
     score_of_half, score, score_of_double = [
         _compute_score(lambda x, n=n: 2.0 ** (n * x / 2)) for n in (n_doublings / 2, n_doublings, 2 * n_doublings)
@@ -31,7 +31,7 @@ def test_function_analyser_high_dynamic_range_exponential(n_doublings: int):
 
     # --- assert -----------------------
     assert score_of_double - score == pytest.approx(score - score_of_half, rel=1e-9)
-    # the score is 1 at 1024 doublings over the whole interval, and rises by 1 step per factor of 2
+    # extrapolated to 1024 doublings over the whole interval, with the same rise per factor of 2, the score is 1
     assert score + math.log2(1024 / n_doublings) * (score - score_of_half) == pytest.approx(1.0, rel=1e-9)
 
 
@@ -60,7 +60,7 @@ def test_function_analyser_high_dynamic_range_known_answers(
         lambda x: 3.0,
         lambda x: -1.0 if x < 0 else 1.0,
         lambda x: 0.0,
-        lambda x: 1.0 if x == 0.0 else 0.0,  # f is 0 nearly everywhere, so every sub-interval is skipped
+        lambda x: 1.0 if x == 0.0 else 0.0,  # f is 0 nearly everywhere, so every sub-interval is left out
     ],
 )
 def test_function_analyser_high_dynamic_range_is_zero(fun: Callable[[float], float]):
@@ -78,7 +78,7 @@ def test_function_analyser_high_dynamic_range_line(x_root: float, dx: float):
 
 
 def test_function_analyser_high_dynamic_range_is_at_most_one():
-    """The score is 1 for exp(700*x), whose values run from nearly 0 to the largest that snuffled uses."""
+    """The score is limited to 1 for exp(700*x), which has more doublings than the steepest exponential."""
     # --- act / assert -----------------
     assert _compute_score(lambda x: math.exp(700 * x)) == 1.0
 

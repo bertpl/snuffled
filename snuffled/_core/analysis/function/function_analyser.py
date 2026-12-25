@@ -56,13 +56,16 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     #  Internal methods
     # --------------------------------------------------------------------------
     def _extract_high_dynamic_range(self) -> float:
-        """Return where f lies between a line and the steepest exponential, as a score in [0, 1].
+        """Return where the number of doublings of f lies between that of a line and that of the steepest exponential.
 
-        The scale is logarithmic, because the function evaluations of a sensitive solver grow in proportion to d_f.
-        Equal steps in the score then multiply the evaluations by equal factors.
+        `RandomSubIntervals` defines these 3 numbers. The score is a place on a logarithmic scale, limited to [0, 1],
+        because the function evaluations of a solver that is sensitive to this property grow in proportion to the number
+        of doublings of f. Equal steps in the score then multiply the evaluations by equal factors.
         """
         sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
         d_f, d_line, d_steepest_exp = sub_intervals.d_f, sub_intervals.d_line, sub_intervals.d_steepest_exp
+        # if every sub-interval is left out, all 3 averages are 0; <= covers that case too, in which the division below
+        # would fail
         if d_f <= d_line:
             return 0.0
 

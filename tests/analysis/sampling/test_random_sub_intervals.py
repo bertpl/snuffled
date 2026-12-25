@@ -67,18 +67,13 @@ def test_random_sub_intervals_d_line(x_left: float, x_right: float):
 
 @pytest.mark.parametrize("x_left, x_right", [(-1.0, 1.0), (-0.2, 0.7), (0.1, 0.11)])
 def test_random_sub_intervals_d_steepest_exp(x_left: float, x_right: float):
-    """The result equals the number of doublings of an exponential that grows from 1 to 2**1024."""
-
-    # --- arrange ----------------------
-    def log2_of_steepest_exp(x: float) -> float:
-        """Return a line from 0 at x = -1 to 1024 at x = 1."""
-        return 512 * (x + 1)
-
+    """`d_steepest_exp` equals the number of doublings of an exponential that grows from 1 to 2**1024."""
     # --- act --------------------------
     d_steepest_exp = _new_sub_intervals([x_left], [x_right], [1.0], [1.0]).d_steepest_exp
 
     # --- assert -----------------------
-    assert d_steepest_exp == pytest.approx(log2_of_steepest_exp(x_right) - log2_of_steepest_exp(x_left), rel=1e-12)
+    # that exponential doubles 1024 times over the whole interval [-1, 1], which is 512 times per unit of x
+    assert d_steepest_exp == pytest.approx(512 * (x_right - x_left), rel=1e-12)
 
 
 def test_random_sub_intervals_leave_out_same_sub_intervals():
@@ -96,7 +91,7 @@ def test_random_sub_intervals_leave_out_same_sub_intervals():
     )
 
 
-def test_random_sub_intervals_without_nonzero_values():
+def test_random_sub_intervals_all_have_an_end_with_zero():
     """All 3 averages are 0 if every sub-interval has an end at which f is 0."""
     # --- arrange ----------------------
     sub_intervals = _new_sub_intervals([-1.0, 0.1], [1.0, 0.2], [0.0, 1.0], [0.0, 0.0])
@@ -111,9 +106,18 @@ def test_random_sub_intervals_reference_functions_unchanged_by_width(scale: floa
     # --- arrange ----------------------
     x_left, x_right = np.array([-1.0, 0.1]), np.array([1.0, 0.2])
     ones = np.ones(2)
-    sub_intervals = RandomSubIntervals(-1.0, 1.0, x_left, x_right, ones, ones)
-    scaled = RandomSubIntervals(-scale, scale, scale * x_left, scale * x_right, ones, ones)
+    sub_intervals, scaled_sub_intervals = [
+        RandomSubIntervals(
+            x_min=-factor,
+            x_max=factor,
+            x_left=factor * x_left,
+            x_right=factor * x_right,
+            fx_left=ones,
+            fx_right=ones,
+        )
+        for factor in [1.0, scale]
+    ]
 
     # --- act / assert -----------------
-    assert math.isclose(scaled.d_line, sub_intervals.d_line, rel_tol=1e-12)
-    assert math.isclose(scaled.d_steepest_exp, sub_intervals.d_steepest_exp, rel_tol=1e-12)
+    assert math.isclose(scaled_sub_intervals.d_line, sub_intervals.d_line, rel_tol=1e-12)
+    assert math.isclose(scaled_sub_intervals.d_steepest_exp, sub_intervals.d_steepest_exp, rel_tol=1e-12)
