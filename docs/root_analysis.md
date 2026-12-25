@@ -1,6 +1,6 @@
 # How the root scores are computed
 
-snuffled gives a function 1 root score per member of `RootProperty`. Each score lies between 0 and 1. It says how strongly the function shows, close to its roots, 1 property that makes them harder to find:
+snuffled gives a function 1 root score per member of `RootProperty`. Each score lies between 0 and 1. It covers 1 property that makes roots harder to find, and says how strongly the function shows that property close to its roots:
 
 | Score | Property |
 |---|---|
@@ -14,7 +14,9 @@ snuffled gives a function 1 root score per member of `RootProperty`. Each score 
 
 A solver narrows down a root from the full interval `[x_min, x_max]` to a width of `dx`; all 3 values are arguments of `Snuffler`. A solver that halves its interval in every iteration evaluates the function at every scale in between, where a scale is a range of distances to the root that spans a factor of 2. It spends 1 iteration on each scale.
 
-The root scores describe only the scales close to the root. With `width = x_max - x_min`, the **neighborhood** of a root runs from a distance of `dx` up to a distance of `sqrt(dx * width)`. On a logarithmic scale, that is halfway between `dx` and the width, so a solver that halves its interval spends about half of its iterations in the neighborhood. What the function does farther out says little about the root itself, so it doesn't count.
+The root scores describe only the scales close to the root. With `width = x_max - x_min`, the **neighborhood** of a root runs from a distance of `dx` up to a distance of `sqrt(dx * width)`.
+
+On a logarithmic axis, `sqrt(dx * width)` lies halfway between `dx` and the width, so a solver that halves its interval spends about half of its iterations in the neighborhood. What the function does farther out doesn't count, because it says little about the root itself.
 
 A score therefore measures at **how many scales in the neighborhood** the function shows the property.
 
@@ -28,7 +30,9 @@ On `[-1, 1]` with `dx = 1e-9`, the neighborhood ends at a distance of about `4.5
 
 snuffled looks for a root wherever f changes sign between 2 neighboring samples that it takes across the whole interval. A root at which f touches 0 without changing sign, such as that of the parabola `x * x`, is therefore not analyzed.
 
-Each root is sampled **once per halving on each side**, also beyond its neighborhood, because `FunctionProperty.MANY_ZEROES` uses the samples farther out. Each sample lies at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
+Each root is sampled **once per halving on each side**. The samples continue beyond the neighborhood, because a score of the whole function, `FunctionProperty.MANY_ZEROES`, uses the samples farther out.
+
+Each sample lies at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 
 Sampling a root once per halving on each side is 1 **pass**. snuffled makes 1 or more passes per root, each at other random places, and averages the scores of all passes. More passes make a score vary less with the `seed` argument of `Snuffler`, which determines the random places, but don't change what the score measures.
 
@@ -93,7 +97,9 @@ The strength is also 0 where f is exactly 0 at any of the 3 samples, and at the 
 The score of 1 root averages the strengths:
 
 - **Over the sides:** in each halving, the average covers only the sides on which that halving starts inside the interval. Beyond the nearer interval edge, only the side toward the farther edge therefore counts. The strength of `ASYMMETRIC` needs both sides, so it is 0 there.
-- **Over the halvings:** the average covers the halvings in the neighborhood of the root. The neighborhood usually ends inside a halving, which then counts only for its part inside the neighborhood. On a side that ends before the interval edge, the strengths beyond the end of that side count as 0, because the points there lie closer to another root.
+- **Over the halvings:** the average covers the halvings in the neighborhood of the root.
+  - The neighborhood usually ends inside a halving. The weight of that halving is the fraction of it that lies inside the neighborhood.
+  - On a side that ends before the interval edge, the strengths beyond the end of that side count as 0, because the points there lie closer to another root.
 
 The score of the function is the average over its roots. If the function has more roots than the `n_roots` argument of `Snuffler`, a random subset of that size is analyzed. Without roots, every score is 0, and `Diagnostic.NO_ZEROS_DETECTED` flags this case.
 
@@ -129,4 +135,4 @@ A score is lower when only some halvings in the neighborhood show the property:
 A function scores 0 on a property that it shows only outside the neighborhood:
 
 - **`x**3 + 1e-6 * x`** looks like a line at distances well below `1e-3`, and like a cubic only farther out.
-- **`x * (1 + 0.9 * sin(1000 * x))`** swings up and down, but looks like a line at distances below about `1e-4`.
+- **`x * (1 + 0.9 * sin(1000 * x))`** oscillates, but looks like a line at distances below about `1e-4`.

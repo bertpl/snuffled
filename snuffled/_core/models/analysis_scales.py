@@ -2,27 +2,28 @@ import math
 from dataclasses import dataclass
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AnalysisScales:
-    """`AnalysisScales` divides the scales from `dx` to the width of the whole interval between the 2 kinds of scores.
+    """`AnalysisScales` divides the range from `dx` to the width of the whole interval into 2 parts, at a boundary.
 
-    A scale is a distance, or the width of a part of the interval. The boundary lies halfway between `dx` and the
-    interval width on a logarithmic scale, so that a solver that halves its interval in every iteration spends as many
-    iterations above the boundary as below it.
+    A scale is a distance, or the width of a part of the interval. The boundary lies halfway between `dx` and the width
+    of the whole interval on a logarithmic axis, so that a solver that halves its interval in every iteration spends as
+    many iterations above the boundary as below it.
 
-    The root scores describe f at the scales below the boundary, close to a root. What f does at larger scales is the
-    subject of the function scores.
+    The root scores describe f only at the scales below the boundary, close to a root. The function scores are not
+    limited by the boundary.
     """
 
-    dx: float  # the smallest scale
-    interval_width: float  # the largest scale
+    dx: float  # the smallest scale: the width to which a solver narrows down a root
+    whole_interval_width: float  # the largest scale
 
     @property
     def boundary(self) -> float:
-        """Return the scale halfway between `dx` and `interval_width` on a logarithmic scale."""
+        """Return the scale halfway between `dx` and `whole_interval_width` on a logarithmic axis."""
+        # sqrt(dx * whole_interval_width) is the same value, but that product can underflow to 0 or overflow to inf
         return self.dx * math.exp2(self.n_halvings_below_boundary)
 
     @property
     def n_halvings_below_boundary(self) -> float:
-        """Return how many times the boundary has to be halved to reach `dx`, which is usually not a whole number."""
-        return 0.5 * math.log2(self.interval_width / self.dx)
+        """Return the number of halvings, usually not a whole number, from the boundary down to `dx`."""
+        return 0.5 * math.log2(self.whole_interval_width / self.dx)

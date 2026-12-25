@@ -22,9 +22,12 @@ class SingleRootAnalyser:
     The strength of a property, from 0 to 1, says how strongly f shows that property within 1 halving, which is a range
     of distances to the root whose far end is twice its near end.
 
-    A score is the average strength over the halvings in the neighborhood of the root, which runs from `dx` to the
-    boundary of `AnalysisScales`. A solver that halves its interval in every iteration passes through each of those
-    halvings once, so the score grows with the number of iterations that the property affects.
+    A score is the average strength over the halvings in the neighborhood of the root, which runs from a distance of
+    `dx` to a distance of `AnalysisScales.boundary`, halfway between `dx` and the width of the whole interval on a
+    logarithmic axis.
+
+    A solver that halves its interval in every iteration passes through each halving in the neighborhood once, so the
+    score grows with the number of iterations that the property affects.
 
     Every strength except that of the asymmetry is computed separately for each side of the root.
 
@@ -41,10 +44,10 @@ class SingleRootAnalyser:
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, samples_around_root: SamplesAroundRoot, scales: AnalysisScales) -> None:
-        """Set up the analysis of 1 root from the samples around it; `scales` sets the size of its neighborhood."""
+    def __init__(self, samples_around_root: SamplesAroundRoot, analysis_scales: AnalysisScales) -> None:
+        """Set up the analysis of 1 root from the samples around it; `analysis_scales` sets its neighborhood's size."""
         self._samples_around_root = samples_around_root
-        self._scales = scales
+        self._analysis_scales = analysis_scales
 
     # --------------------------------------------------------------------------
     #  Main API
@@ -151,9 +154,9 @@ class SingleRootAnalyser:
         is_start_in_interval = self._samples_around_root.is_start_in_interval
         strength_per_halving = np.sum(strength * is_start_in_interval, axis=0) / np.sum(is_start_in_interval, axis=0)
 
-        # the neighborhood ends inside a halving, which counts only for its part inside the neighborhood
-        n_halvings = self._scales.n_halvings_below_boundary
-        weights = np.clip(n_halvings - np.arange(len(strength_per_halving)), 0.0, 1.0)
+        # the neighborhood ends inside a halving, whose weight is the fraction of it that lies inside the neighborhood
+        n_halvings_in_neighborhood = self._analysis_scales.n_halvings_below_boundary
+        weights = np.clip(n_halvings_in_neighborhood - np.arange(len(strength_per_halving)), 0.0, 1.0)
 
         # rounding can put the average just above 1
-        return min(float(np.sum(weights * strength_per_halving)) / n_halvings, 1.0)
+        return min(float(np.sum(weights * strength_per_halving)) / n_halvings_in_neighborhood, 1.0)

@@ -43,11 +43,12 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
     @cached_property
     def _props_per_root_and_pass(self) -> list[SnuffledRootProperties]:
         """Return the properties of each root in each sampling pass; every root has the same number of passes."""
-        scales = AnalysisScales(
-            dx=self.function_sampler.dx, interval_width=self.function_sampler.x_max - self.function_sampler.x_min
+        analysis_scales = AnalysisScales(
+            dx=self.function_sampler.dx,
+            whole_interval_width=self.function_sampler.x_max - self.function_sampler.x_min,
         )
         return [
-            SingleRootAnalyser(samples, scales).extract_all()
+            SingleRootAnalyser(samples, analysis_scales).extract_all()
             for samples_per_pass in self._root_surroundings_sampler.samples_per_root_and_pass
             for samples in samples_per_pass
         ]

@@ -38,11 +38,17 @@ def _log_periodic_wave(x: float) -> float:
 #  Helpers
 # ==================================================================================================
 def _extract_root_props(
-    fun: Callable[[float], float], *, seed: int = 0, dx: float = 1e-9, x_min: float = -1.0, x_max: float = 1.0
+    fun: Callable[[float], float],
+    *,
+    seed: int = 0,
+    dx: float = 1e-9,
+    x_min: float = -1.0,
+    x_max: float = 1.0,
+    n_fun_samples: int = 1000,
 ) -> SnuffledRootProperties:
     """Return the root properties of `fun` on [x_min, x_max]."""
     sampler = FunctionSampler(
-        n_fun_samples=1000, n_roots=100, fun=fun, x_min=x_min, x_max=x_max, dx=dx, rng_seed=RngSeed(seed)
+        n_fun_samples=n_fun_samples, n_roots=100, fun=fun, x_min=x_min, x_max=x_max, dx=dx, rng_seed=RngSeed(seed)
     )
     return new_roots_analyser(sampler, seed=seed).extract_all()
 
@@ -128,14 +134,10 @@ def test_root_properties_ignore_what_lies_outside_the_neighborhood(fun: Callable
 
 @pytest.mark.parametrize("dx", [1e-3, 1e-2, 0.1])
 def test_root_properties_few_halvings(dx: float):
-    """The score of a cubic root is about the same if the neighborhood of the root covers only a few halvings."""
-    # --- arrange ----------------------
-    sampler = FunctionSampler(
-        n_fun_samples=10, n_roots=100, fun=lambda x: x**3, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(0)
-    )
-
+    """The `DERIVATIVE_ZERO` score of `x**3` stays close to 2/3 if its root's neighborhood covers few halvings."""
     # --- act --------------------------
-    props = new_roots_analyser(sampler, seed=0).extract_all()
+    # with 10 samples, the largest dx that the sample grid allows is 0.2
+    props = _extract_root_props(lambda x: x**3, dx=dx, n_fun_samples=10)
 
     # --- assert -----------------------
     assert props[RootProperty.DERIVATIVE_ZERO] == pytest.approx(2 / 3, abs=0.04)
