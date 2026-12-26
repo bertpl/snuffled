@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -27,6 +29,12 @@ def _new_sub_intervals(
         fx_right=np.array(fx_right),
         fx_inner=np.array(fx_left if fx_inner is None else fx_inner),
     )
+
+
+def _new_random_sub_intervals(n: int, rng: np.random.Generator, **fx_values: np.ndarray) -> RandomSubIntervals:
+    """Return `n` random sub-intervals of [-1, 1] with random inner points, and the given values of f."""
+    x_left, x_inner, x_right = np.sort(rng.uniform(-1.0, 1.0, size=(3, n)), axis=0)
+    return RandomSubIntervals(x_min=-1.0, x_max=1.0, x_left=x_left, x_right=x_right, x_inner=x_inner, **fx_values)
 
 
 @pytest.mark.parametrize(
@@ -202,3 +210,116 @@ def test_random_sub_intervals_avg_relative_reversal_extreme_values(
 
     # --- act / assert -----------------
     assert sub_intervals.avg_relative_reversal == pytest.approx(expected_avg_relative_reversal, rel=1e-12)
+
+
+@pytest.mark.parametrize("scale", [1.0, -1.0, 2.0**-900, 2.0**900])
+@pytest.mark.parametrize(
+    "fx_left, fx_inner, fx_right, expected_frac_reversals, expected_avg_relative_deviation",
+    [
+        # f moves in 1 direction; the inner point lies in the middle, so half of the movement of a line happens before
+        # that point
+        ([1.0], [2.0], [3.0], 0.0, 0.0),
+        ([3.0], [2.0], [1.0], 0.0, 0.0),
+        ([-1.0], [0.0], [1.0], 0.0, 0.0),
+        ([0.0], [1.0], [4.0], 0.0, 0.25),
+        ([4.0], [1.0], [0.0], 0.0, 0.25),
+        ([1.0], [1.0], [3.0], 0.0, 0.5),
+        ([1.0], [3.0], [3.0], 0.0, 0.5),
+        # f reverses direction at the inner point
+        ([1.0], [4.0], [3.0], 1.0, 0.0),
+        ([1.0], [2.0], [1.0], 1.0, 0.0),
+        # f doesn't move, except by rounding errors
+        ([0.0], [0.0], [0.0], 0.0, 0.0),
+        ([1.0], [1.0], [1.0 + 10 * EPS], 0.0, 0.0),
+        ([1.0], [1.0 + 10 * EPS], [1.0], 0.0, 0.0),
+        # f at the inner point lies outside the 2 end values, but only by rounding errors
+        ([1.0], [1.0 - 10 * EPS], [3.0], 0.0, 0.5),
+        # both averages are taken over all sub-intervals, also those with opposite signs at the ends
+        ([-1.0, 0.0], [2.0, 0.0], [1.0, 1.0], 0.5, 0.25),
+    ],
+)
+def test_random_sub_intervals_reversals_and_deviation_from_line(
+    fx_left: list[float],
+    fx_inner: list[float],
+    fx_right: list[float],
+    expected_frac_reversals: float,
+    expected_avg_relative_deviation: float,
+    scale: float,
+):
+    """The share of reversals and the average deviation match their known values, also if f is scaled or negated."""
+    # --- arrange ----------------------
+    n = len(fx_left)
+    sub_intervals = _new_sub_intervals(
+        x_left=[-1.0] * n,
+        x_right=[1.0] * n,
+        fx_left=[scale * fx for fx in fx_left],
+        fx_right=[scale * fx for fx in fx_right],
+        fx_inner=[scale * fx for fx in fx_inner],
+    )
+
+    # --- act / assert -----------------
+    assert sub_intervals.frac_reversals == expected_frac_reversals
+    assert sub_intervals.avg_relative_deviation_from_line == pytest.approx(expected_avg_relative_deviation, abs=1e-12)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize(
+    "fx_left, fx_inner, fx_right, expected_avg_relative_deviation",
+    [
+        (-LARGEST_FLOAT, 0.0, LARGEST_FLOAT, 0.0),
+        (-LARGEST_FLOAT, -LARGEST_FLOAT, LARGEST_FLOAT, 0.5),
+        (0.0, 2.0**-1060, 2.0**-1058, 0.25),  # the values are subnormal
+    ],
+)
+def test_random_sub_intervals_avg_relative_deviation_from_line_extreme_values(
+    fx_left: float, fx_inner: float, fx_right: float, expected_avg_relative_deviation: float
+):
+    """The average deviation is also correct, without warnings, for the largest and for subnormal floats."""
+    # --- arrange ----------------------
+    sub_intervals = _new_sub_intervals(
+        x_left=[-1.0], x_right=[1.0], fx_left=[fx_left], fx_right=[fx_right], fx_inner=[fx_inner]
+    )
+
+    # --- act / assert -----------------
+    assert sub_intervals.avg_relative_deviation_from_line == pytest.approx(expected_avg_relative_deviation, rel=1e-12)
+
+
+def test_random_sub_intervals_deviation_from_line_per_noise_reversal():
+    """For random values of f, the deviation per reversal equals `RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL`."""
+    # --- arrange ----------------------
+    n = 1_000_000
+    rng = np.random.default_rng(42)
+    fx_left, fx_inner, fx_right = rng.uniform(-1.0, 1.0, size=(3, n))
+    sub_intervals = _new_random_sub_intervals(n, rng, fx_left=fx_left, fx_inner=fx_inner, fx_right=fx_right)
+
+    # --- act --------------------------
+    frac_reversals = sub_intervals.frac_reversals
+    avg_relative_deviation = sub_intervals.avg_relative_deviation_from_line
+
+    # --- assert -----------------------
+    assert frac_reversals == pytest.approx(2 / 3, abs=0.002)
+    assert avg_relative_deviation == pytest.approx(1 / 9, abs=0.002)
+    assert avg_relative_deviation / frac_reversals == pytest.approx(
+        RandomSubIntervals.RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL, abs=0.002
+    )
+
+
+def test_random_sub_intervals_avg_relative_deviation_from_line_of_steepest_exp():
+    """The steepest exponential has the average deviation of an exponential that doubles 1024 times over [-1, 1]."""
+    # --- arrange ----------------------
+    n = 1000
+    rng = np.random.default_rng(42)
+    ones = np.ones(n)
+    sub_intervals = _new_random_sub_intervals(n, rng, fx_left=ones, fx_inner=ones, fx_right=ones)
+    # the exponential grows from 2**-512 to 2**512, which gives the same deviations as growing from 1 to 2**1024
+    sub_intervals_of_exponential = replace(
+        sub_intervals,
+        fx_left=np.exp2(512 * sub_intervals.x_left),
+        fx_inner=np.exp2(512 * sub_intervals.x_inner),
+        fx_right=np.exp2(512 * sub_intervals.x_right),
+    )
+
+    # --- act / assert -----------------
+    assert sub_intervals.avg_relative_deviation_from_line_of_steepest_exp == pytest.approx(
+        sub_intervals_of_exponential.avg_relative_deviation_from_line, rel=1e-9
+    )

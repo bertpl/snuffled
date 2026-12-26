@@ -15,9 +15,8 @@ class Snuffler:
     """Analyze a function on an interval, and score the properties that make its roots hard to find.
 
     Non-finite function values are handled at the sampling boundary so analysis never crashes:
-      - ``+-inf`` is replaced by plus or minus the largest float and still characterized (a pole is scored as
-        discontinuous);
-        ``INF_VALUES_DETECTED`` flags that it occurred.
+      - ``+-inf`` is replaced by plus or minus the largest float and still characterized (a pole at which the function
+        changes sign scores on ``RootProperty.DISCONTINUOUS``); ``INF_VALUES_DETECTED`` flags that it occurred.
       - ``NaN`` sets ``NAN_VALUES_DETECTED`` and, per contract, leaves every *other* metric unspecified
         (finite, but its value may be anything) — a NaN-returning function is not a well-defined target.
     """
@@ -75,8 +74,6 @@ class Snuffler:
     # --------------------------------------------------------------------------
     def extract_all(self) -> SnuffledProperties:
         """Extract every root property, function property and diagnostic."""
-        # The function analysis comes first: its discontinuity score uses every sample taken so far, so another order
-        # would change that score.
         function_props = self._function_analyser.extract_all()
         root_props = self._roots_analyser.extract_all()
 

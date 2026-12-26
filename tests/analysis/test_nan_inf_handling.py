@@ -4,7 +4,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from snuffled import Diagnostic, FunctionProperty, SnuffledDiagnostics, SnuffledProperties, Snuffler
+from snuffled import Diagnostic, RootProperty, SnuffledDiagnostics, SnuffledProperties, Snuffler
 from snuffled._core.analysis import FunctionSampler
 from snuffled._core.utils.constants import LARGEST_FLOAT
 from snuffled._core.utils.rng_seed import RngSeed
@@ -102,15 +102,14 @@ def test_extract_all_inf_completes_and_flags():
     assert props[Diagnostic.INF_VALUES_DETECTED] == 1.0
 
 
-def test_extract_all_pole_has_finite_discontinuity():
-    """Every property is finite for a function with a pole, and its discontinuity score is close to 1."""
-    # without replacing +-inf by +-LARGEST_FLOAT, the pole would make the discontinuity score NaN
+def test_extract_all_pole_has_finite_properties():
+    """Every property is finite for a function with a pole, and that pole scores on `RootProperty.DISCONTINUOUS`."""
     # --- act --------------------------
     props = Snuffler(fun=_f_pole, x_min=-1.0, x_max=1.0, dx=1e-9, seed=42).extract_all()
 
     # --- assert -----------------------
     assert np.all(np.isfinite(props.as_array()))
-    assert props[FunctionProperty.DISCONTINUOUS] > 0.99
+    assert props[RootProperty.DISCONTINUOUS] == pytest.approx(2 / 3, abs=0.01)
 
 
 # ==================================================================================================

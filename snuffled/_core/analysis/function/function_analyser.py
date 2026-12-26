@@ -1,5 +1,4 @@
 import math
-from functools import cached_property
 
 import numpy as np
 
@@ -8,16 +7,9 @@ from snuffled._core.analysis.sampling import RandomSubIntervalSampler, RootSurro
 from snuffled._core.models import FunctionProperty, SnuffledFunctionProperties
 from snuffled._core.models.root_analysis import Root
 
-from .helpers_discontinuous import discontinuity_score
-
 
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
-    """Extract the function properties of a sampled function.
-
-    The value of a property does not depend on what ran before it, except for `FunctionProperty.DISCONTINUOUS`: that
-    property uses every sample that was taken before its extraction. `extract_all()` extracts the properties in the
-    order of the members of `FunctionProperty`, so reordering those members can change this score.
-    """
+    """Extract the function properties of a sampled function."""
 
     # --------------------------------------------------------------------------
     #  Constructor
@@ -46,8 +38,8 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
                 return self._extract_flat_intervals()
             case FunctionProperty.NON_MONOTONIC:
                 return self._extract_non_monotonic()
-            case FunctionProperty.DISCONTINUOUS:
-                return self._discontinuity_score
+            case FunctionProperty.NONLINEAR:
+                return self._extract_nonlinear()
             case _:
                 raise ValueError(f"Property {prop} not supported")
 
@@ -111,21 +103,25 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         )
         return min(math.sqrt(ratio_to_random_values), 1.0)
 
+    def _extract_nonlinear(self) -> float:
+        """Return the average relative deviation of f from a line, corrected for noise and limited to [0, 1].
+
+        The corrected average is divided by the average relative deviation of the steepest exponential that stays within
+        the range of float64, which gives that exponential a score of 1. `RandomSubIntervals` defines that exponential,
+        the relative deviation, and the deviation that noise causes per reversal.
+        """
+        sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
+        avg_relative_deviation_caused_by_noise = (
+            sub_intervals.RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL * sub_intervals.frac_reversals
+        )
+        ratio_to_steepest_exp = (
+            sub_intervals.avg_relative_deviation_from_line - avg_relative_deviation_caused_by_noise
+        ) / sub_intervals.avg_relative_deviation_from_line_of_steepest_exp
+        return min(max(ratio_to_steepest_exp, 0.0), 1.0)
+
     def _extract_flat_intervals(self) -> float:
         """Return the share of the pairs of neighboring grid samples whose 2 function values can't be told apart."""
         return float(np.mean(self.function_sampler.is_fx_indistinguishable_from_next))
-
-    @cached_property
-    def _discontinuity_score(self) -> float:
-        """Return the discontinuity score; computing it evaluates the function at up to `n_fun_samples` extra points.
-
-        The score is cached so that every later use returns the same value: computing it again would also use the
-        samples that were taken in the meantime, which could change the score.
-        """
-        return discontinuity_score(
-            function_sampler=self.function_sampler,
-            n_samples=self.function_sampler.n_fun_samples,
-        )
 
     # --------------------------------------------------------------------------
     #  Helpers
