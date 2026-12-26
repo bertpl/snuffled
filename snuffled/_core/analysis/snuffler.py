@@ -56,17 +56,14 @@ class Snuffler:
         rng_seed = RngSeed(operator.index(seed))
         function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots)
         self.function_sampler = function_sampler
-        # the function analysis and the root analysis share 1 sampler, so that the function is sampled around the roots
-        # only once
-        root_surroundings_sampler = RootSurroundingsSampler(function_sampler, rng_seed)
         analysis_scales = AnalysisScales(dx=dx, whole_interval_width=x_max - x_min)
         # the random sub-intervals are at least `AnalysisScales.boundary` wide, because the root scores describe the
         # function at smaller distances
         random_sub_interval_sampler = RandomSubIntervalSampler(
             function_sampler, rng_seed, min_width=analysis_scales.boundary
         )
-        self._function_analyser = FunctionAnalyser(root_surroundings_sampler, random_sub_interval_sampler)
-        self._roots_analyser = RootsAnalyser(root_surroundings_sampler, analysis_scales)
+        self._function_analyser = FunctionAnalyser(random_sub_interval_sampler)
+        self._roots_analyser = RootsAnalyser(RootSurroundingsSampler(function_sampler, rng_seed), analysis_scales)
         self._diagnostics_analyser = DiagnosticAnalyser(function_sampler)
 
     # --------------------------------------------------------------------------

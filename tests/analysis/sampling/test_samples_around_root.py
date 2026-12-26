@@ -100,12 +100,11 @@ def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
     first_wrong_sign_sample_distance = np.min(distances[distances > width])
     assert np.array_equal(samples.is_sampled[1], distances <= 0.5 * first_wrong_sign_sample_distance)
     assert np.sum(samples.is_sampled[0]) >= 29
-    assert samples.first_wrong_sign_sample_distances.tolist() == [math.inf, first_wrong_sign_sample_distance]
 
 
 @pytest.mark.parametrize("seed", range(5))
-def test_samples_around_root_keeps_wrong_sign_sample_distance_of_dropped_side(seed: int):
-    """The distance to a sample with the wrong sign is reported, also if the side has too few samples to be kept."""
+def test_samples_around_root_drops_side_that_starts_with_wrong_sign(seed: int):
+    """All samples of a side are dropped if the one nearest to the root has the wrong sign."""
     # --- arrange ----------------------
     # f is negative from dx to 4 * dx, so the first sample on the right side has the wrong sign
     function_sampler = _new_function_sampler(lambda x: -1.0 if _DX < x < 4 * _DX else x)
@@ -116,9 +115,7 @@ def test_samples_around_root_keeps_wrong_sign_sample_distance_of_dropped_side(se
     samples = SamplesAroundRoot.from_root(root, function_sampler, RngSeed(seed))
 
     # --- assert -----------------------
-    first_distance = _DX * np.exp2(samples.log2_distances_in_dx[0])
     assert not np.any(samples.is_sampled[1])
-    assert samples.first_wrong_sign_sample_distances.tolist() == [math.inf, first_distance]
 
 
 @pytest.mark.parametrize("seed", range(5))

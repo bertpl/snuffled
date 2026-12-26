@@ -6,15 +6,32 @@ from snuffled._core.models.base import NamedArray
 class FunctionProperty(StrEnum):
     """Each member names a score from 0 to 1 that describes 1 property of a function on the whole interval.
 
-    - MANY_ZEROES: how small the interval owned by each root is, compared to the whole interval. The interval owned by a
-      root holds the points that are closer to that root than to any other sign change of f.
-        - Bisection halves the whole interval until its width is `dx`, an argument of `Snuffler`. The score is the share
-          of those halvings that are needed to reach the width of the interval owned by a root, averaged over the
-          analyzed roots.
-        - For n evenly spread roots, the score is log(n) / log(width / dx), where width is the width of the whole
-          interval. The score is higher if those roots are clustered in a small part of the interval.
-        - The score is 0 if the samples show at most 1 sign change, and 1 if the interval owned by each analyzed root is
-          at most `dx` wide.
+    - MANY_ZEROES: how often f has opposite signs at 2 random places in the whole interval. The score takes many random
+      parts of the whole interval, and is based on the share of those parts for which f has opposite signs at the 2
+      ends.
+        - The score is (frac_opposite_signs - frac_1_root) / (1/2 - frac_1_root), limited to values from 0 to 1:
+            - frac_opposite_signs is the share of the parts for which f has opposite signs at the 2 ends.
+            - frac_1_root is the largest such share that a function with 1 root can have on the same parts, over all
+              places of that root. So the score is 0 for every function with at most 1 sign change.
+            - The value 1/2 is the share for a function whose sign is random at every point. Many evenly spread roots
+              give a share of about 1/2 too, so they score about 1.
+        - For evenly spread roots over the whole interval, with the `dx` argument of `Snuffler` set to 1e-9 on [-1, 1],
+          the score is about:
+            - 0.2 for 11 roots;
+            - 0.5 for 101 roots;
+            - 0.8 for 1,001 roots;
+            - 1 for 10,001 roots.
+        - Roots that are clustered in a small part of the interval give a low score, however many they are, because few
+          parts have an end between those roots.
+        - A function with only 2 roots scores about 0 wherever the roots lie. If the roots lie close together, f has the
+          same sign on both sides of the pair.
+        - For the same number of roots, the score is lower if f has the same sign on most of the interval, because f
+          then often has that sign at both ends of a part.
+        - The score is 0 if frac_1_root is at least 1/2, which happens if the whole interval is less than about 200
+          times `dx` wide.
+        - The parts are the same as those of HIGH_DYNAMIC_RANGE, whose description below gives their widths. The shares
+          are taken over all parts, including those with an end at which f is exactly 0, which HIGH_DYNAMIC_RANGE leaves
+          out.
     - NON_MONOTONIC: how often f reverses direction, and how far compared to the size of f. For each of many random
       parts of the whole interval, the score compares f at a random inner point with f at the 2 ends of the part.
         - A part counts as a reversal if f at the inner point, f_inner, lies above or below both end values.

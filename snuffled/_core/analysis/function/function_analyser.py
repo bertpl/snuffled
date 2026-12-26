@@ -1,11 +1,8 @@
 import math
 
-import numpy as np
-
 from snuffled._core.analysis.extraction import PropertyExtractor
-from snuffled._core.analysis.sampling import RandomSubIntervalSampler, RootSurroundingsSampler, SamplesAroundRoot
+from snuffled._core.analysis.sampling import RandomSubIntervalSampler
 from snuffled._core.models import FunctionProperty, SnuffledFunctionProperties
-from snuffled._core.models.root_analysis import Root
 
 
 class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
@@ -14,12 +11,9 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(
-        self, root_surroundings_sampler: RootSurroundingsSampler, random_sub_interval_sampler: RandomSubIntervalSampler
-    ) -> None:
-        """Set up the analysis of the function that both samplers sample; they must share 1 function sampler."""
-        super().__init__(root_surroundings_sampler.function_sampler)
-        self._root_surroundings_sampler = root_surroundings_sampler
+    def __init__(self, random_sub_interval_sampler: RandomSubIntervalSampler) -> None:
+        """Set up the analysis of the function that `random_sub_interval_sampler` samples."""
+        super().__init__(random_sub_interval_sampler.function_sampler)
         self._random_sub_interval_sampler = random_sub_interval_sampler
 
     # --------------------------------------------------------------------------
@@ -68,28 +62,28 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         return min(math.log(d_avg_f / d_avg_line) / math.log(d_avg_steepest_exp / d_avg_line), 1.0)
 
     def _extract_many_zeroes(self) -> float:
-        """Return the `FunctionProperty.MANY_ZEROES` score, averaged also over the passes of `RootSurroundingsSampler`.
+        """Return the share of sub-intervals with opposite signs at the ends, rescaled to a score from 0 to 1.
 
-        The score is exactly 0 if the sample grid shows at most 1 sign change, because rounding noise around a single
-        root could otherwise look like many roots.
+        The score is 0 up to the largest share that a function with 1 root can give, and 1 from the share that a
+        function with random signs gives. Between those 2 shares, the score rises linearly. `RandomSubIntervals` defines
+        the shares.
         """
-        if len(self.function_sampler.candidate_root_intervals) <= 1:
+        sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
+        max_frac_opposite_signs_with_1_root = sub_intervals.max_frac_opposite_signs_at_ends_of_function_with_1_root
+        frac_opposite_signs_of_random_signs = sub_intervals.FRAC_OPPOSITE_SIGNS_AT_ENDS_OF_RANDOM_SIGNS
+
+        # The smallest width of the sub-intervals grows with `dx`. If `dx` is coarse, every sub-interval covers much of
+        # the whole interval, so a function with 1 root can have opposite signs at the ends of as many sub-intervals as
+        # a function with random signs.
+        #
+        # Those 2 functions can't be told apart then, so the score doesn't report many roots.
+        if max_frac_opposite_signs_with_1_root >= frac_opposite_signs_of_random_signs:
             return 0.0
 
-        owned_interval_widths = [
-            self._compute_width_of_interval_owned_by_root(root, samples)
-            for root, samples_per_pass in zip(
-                self.function_sampler.roots, self._root_surroundings_sampler.samples_per_root_and_pass, strict=True
-            )
-            for samples in samples_per_pass
-        ]
-        dx = self.function_sampler.dx
-        whole_interval_width = self.function_sampler.x_max - self.function_sampler.x_min
-        # Bisection takes log2(whole_interval_width / w) halvings to get from the whole interval to a width w. A width
-        # below dx counts as dx, because the score only counts the halvings down to dx.
-        n_halvings_to_owned_interval = np.log2(whole_interval_width / np.maximum(owned_interval_widths, dx))
-        # rounding can put the ratio just above 1
-        return min(float(np.mean(n_halvings_to_owned_interval)) / math.log2(whole_interval_width / dx), 1.0)
+        score = (sub_intervals.frac_opposite_signs_at_ends - max_frac_opposite_signs_with_1_root) / (
+            frac_opposite_signs_of_random_signs - max_frac_opposite_signs_with_1_root
+        )
+        return min(max(score, 0.0), 1.0)
 
     def _extract_non_monotonic(self) -> float:
         """Return sqrt(average relative reversal of f / average relative reversal of random values), at most 1.
@@ -122,19 +116,3 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     def _extract_flat_intervals(self) -> float:
         """Return the share with indistinguishable end values among sub-intervals without opposite signs at the ends."""
         return self._random_sub_interval_sampler.random_sub_intervals.frac_indistinguishable_ends_without_opposite_signs
-
-    # --------------------------------------------------------------------------
-    #  Helpers
-    # --------------------------------------------------------------------------
-    def _compute_width_of_interval_owned_by_root(self, root: Root, samples: SamplesAroundRoot) -> float:
-        """Return the width of the interval owned by `root`, which `FunctionProperty.MANY_ZEROES` defines.
-
-        On each side, the interval ends halfway to the nearest other sign change, or at the edge of the whole interval.
-        The sample grid misses sign changes that lie closer together than its samples, so this method also uses
-        `samples`, which can show a nearer sign change.
-        """
-        nearest_sign_change_distances = np.minimum(
-            self.function_sampler.compute_nearest_sign_change_distances(root), samples.first_wrong_sign_sample_distances
-        )
-        edge_distances = [root.x - self.function_sampler.x_min, self.function_sampler.x_max - root.x]
-        return float(np.sum(np.minimum(0.5 * nearest_sign_change_distances, edge_distances)))

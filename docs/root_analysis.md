@@ -30,7 +30,9 @@ On `[-1, 1]` with `dx = 1e-9`, the neighborhood ends at a distance of about `4.5
 
 snuffled looks for a root wherever f changes sign between 2 neighboring samples that it takes across the whole interval. A root at which f touches 0 without changing sign, such as that of the parabola `x * x`, is therefore not analyzed.
 
-Each root is sampled **once per halving on each side**. The samples continue beyond the neighborhood, because a score of the whole function, `FunctionProperty.MANY_ZEROES`, uses the samples farther out.
+Each root is sampled **once per halving on each side**. The samples continue beyond the neighborhood, but a score counts only the halvings inside it.
+
+The nearest sample beyond the neighborhood can still affect a score. How strongly the function shows a property in a halving is judged with the samples in the 2 neighboring halvings too, and 1 of the neighbors of the last halving inside the neighborhood lies beyond the neighborhood.
 
 Each sample lies at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 

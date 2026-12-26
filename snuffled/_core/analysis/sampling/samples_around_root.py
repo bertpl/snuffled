@@ -27,7 +27,7 @@ class SamplesAroundRoot:
     A side has either no samples, or at least 2 in consecutive halvings from halving 0 on.
 
     Each array marked "per side" below has 2 rows: row 0 is the left side of the root, and row 1 is the right side. A
-    row has 1 value per halving, except in `first_wrong_sign_sample_distances`, where a row has 1 value in total.
+    row has 1 value per halving.
     """
 
     # LOG2_OF_ZERO stands for log2(|f|) where f is exactly 0. It lies below the log2 of the smallest positive float,
@@ -38,7 +38,6 @@ class SamplesAroundRoot:
     log2_abs_fx: np.ndarray  # per side: log2(|f|) at each distance; LOG2_OF_ZERO where f is 0 or there is no sample
     is_sampled: np.ndarray  # per side: True where the halving has a sample
     is_start_in_interval: np.ndarray  # per side: True where the halving starts before the interval edge
-    first_wrong_sign_sample_distances: np.ndarray  # per side: distance to the first sample with the wrong sign, or inf
 
     # --------------------------------------------------------------------------
     #  Helpers
@@ -46,15 +45,14 @@ class SamplesAroundRoot:
     @classmethod
     def _sample_side(
         cls, root: Root, function_sampler: FunctionSampler, *, side: int, distances: list[float], max_distance: float
-    ) -> tuple[list[float], float]:
-        """Return log2(|f|) at each distance on 1 side of the root, and the distance to a sample with the wrong sign.
+    ) -> list[float]:
+        """Return log2(|f|) at each distance on 1 side of the root.
 
-        - With such a sample, the side ends halfway to it.
-        - Without such a sample, the side ends at `max_distance`, and the returned distance is inf.
+        The side ends at `max_distance`, or earlier if a sample has the wrong sign: then the side ends halfway to the
+        first such sample.
 
-        A side with only 1 sample counts as a side without samples, because 1 sample doesn't show how |f| grows with the
-        distance. If a sample on that side has the wrong sign, the distance to that sample is
-        still returned.
+        The result has 1 value per distance up to the end of the side. It is empty if the side has only 1 sample,
+        because 1 sample doesn't show how |f| grows with the distance.
 
         Args:
             root: The root at distance 0.
@@ -65,7 +63,6 @@ class SamplesAroundRoot:
         """
         fx_sign = side * root.deriv_sign  # the sign of f on this side, up to the next root
         log2_abs_fx = []
-        first_wrong_sign_sample_distance = math.inf
         for distance in distances:
             if distance > max_distance:
                 break
@@ -73,7 +70,6 @@ class SamplesAroundRoot:
             x = min(max(root.x + side * distance, function_sampler.x_min), function_sampler.x_max)
             fx = function_sampler.f(x)
             if fx * fx_sign < 0:
-                first_wrong_sign_sample_distance = distance
                 n_kept = sum(d <= 0.5 * distance for d in distances)
                 log2_abs_fx = log2_abs_fx[:n_kept]
                 break
@@ -84,9 +80,9 @@ class SamplesAroundRoot:
                 log2_abs_fx.append(math.log2(abs(fx)))
 
         if len(log2_abs_fx) >= 2:
-            return log2_abs_fx, first_wrong_sign_sample_distance
+            return log2_abs_fx
         else:
-            return [], first_wrong_sign_sample_distance
+            return []
 
     # --------------------------------------------------------------------------
     #  Factory methods
@@ -120,10 +116,9 @@ class SamplesAroundRoot:
         # --- samples ----------------------------
         log2_abs_fx = np.full((2, len(halvings)), cls.LOG2_OF_ZERO)
         is_sampled = np.zeros((2, len(halvings)), dtype=bool)
-        first_wrong_sign_sample_distances = np.full(2, np.inf)
         max_distances = np.minimum(0.5 * function_sampler.compute_nearest_sign_change_distances(root), edge_distances)
         for row, side in [(0, -1), (1, +1)]:
-            side_log2_abs_fx, first_wrong_sign_sample_distances[row] = cls._sample_side(
+            side_log2_abs_fx = cls._sample_side(
                 root, function_sampler, side=side, distances=distances, max_distance=float(max_distances[row])
             )
             log2_abs_fx[row, : len(side_log2_abs_fx)] = side_log2_abs_fx
@@ -134,5 +129,4 @@ class SamplesAroundRoot:
             log2_abs_fx=log2_abs_fx,
             is_sampled=is_sampled,
             is_start_in_interval=halvings < log2_edge_distances_in_dx[:, np.newaxis],
-            first_wrong_sign_sample_distances=first_wrong_sign_sample_distances,
         )

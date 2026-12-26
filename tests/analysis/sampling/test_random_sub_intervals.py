@@ -318,6 +318,76 @@ def test_random_sub_intervals_frac_indistinguishable_ends_without_opposite_signs
     assert sub_intervals.frac_indistinguishable_ends_without_opposite_signs == pytest.approx(expected_frac, rel=1e-12)
 
 
+@pytest.mark.parametrize("scale", [1.0, -1.0, 2.0**-900, 2.0**900])
+@pytest.mark.parametrize(
+    "fx_left, fx_right, expected_frac",
+    [
+        ([1.0], [2.0], 0.0),
+        ([-1.0], [2.0], 1.0),
+        ([0.0], [1.0], 0.0),  # an f of exactly 0 has no sign
+        ([0.0], [0.0], 0.0),
+        ([-1.0, 1.0, 1.0, 0.0], [2.0, -3.0, 1.0, -1.0], 1 / 2),
+    ],
+)
+def test_random_sub_intervals_frac_opposite_signs_at_ends(
+    fx_left: list[float], fx_right: list[float], expected_frac: float, scale: float
+):
+    """The share of opposite signs matches its known value, also if f is negated or multiplied by a power of 2."""
+    # --- arrange ----------------------
+    n = len(fx_left)
+    sub_intervals = _new_sub_intervals(
+        x_left=[-1.0] * n,
+        x_right=[1.0] * n,
+        fx_left=[scale * fx for fx in fx_left],
+        fx_right=[scale * fx for fx in fx_right],
+    )
+
+    # --- act / assert -----------------
+    assert sub_intervals.frac_opposite_signs_at_ends == expected_frac
+
+
+@pytest.mark.parametrize(
+    "x_left, x_right, expected_max_frac",
+    [
+        ([-1.0], [1.0], 1.0),
+        ([-1.0, 0.5], [0.0, 1.0], 1 / 2),
+        ([-1.0, -0.5, 0.5], [0.0, 1.0, 1.0], 2 / 3),
+        ([-1.0, -0.5, -0.2, 0.7], [0.0, 1.0, 0.3, 0.8], 3 / 4),
+    ],
+)
+def test_random_sub_intervals_max_frac_opposite_signs_at_ends_of_function_with_1_root(
+    x_left: list[float], x_right: list[float], expected_max_frac: float
+):
+    """The result is the largest share of the sub-intervals that overlap in 1 point."""
+    # --- arrange ----------------------
+    ones = [1.0] * len(x_left)
+    sub_intervals = _new_sub_intervals(x_left=x_left, x_right=x_right, fx_left=ones, fx_right=ones)
+
+    # --- act / assert -----------------
+    assert sub_intervals.max_frac_opposite_signs_at_ends_of_function_with_1_root == pytest.approx(expected_max_frac)
+
+
+def test_random_sub_intervals_max_frac_opposite_signs_at_ends_equals_largest_of_many_lines():
+    """The largest `frac_opposite_signs_at_ends` over many lines with different roots equals the calculated maximum."""
+    # --- arrange ----------------------
+    n = 200
+    rng = np.random.default_rng(42)
+    ones = np.ones(n)
+    sub_intervals = _new_random_sub_intervals(n, rng, fx_left=ones, fx_inner=ones, fx_right=ones)
+
+    # --- act --------------------------
+    max_frac = sub_intervals.max_frac_opposite_signs_at_ends_of_function_with_1_root
+    fracs_opposite_signs_of_lines = [
+        replace(
+            sub_intervals, fx_left=sub_intervals.x_left - root, fx_right=sub_intervals.x_right - root
+        ).frac_opposite_signs_at_ends
+        for root in np.linspace(-1.0, 1.0, 20_001)
+    ]
+
+    # --- assert -----------------------
+    assert max(fracs_opposite_signs_of_lines) == max_frac
+
+
 def test_random_sub_intervals_deviation_from_line_per_noise_reversal():
     """For random values of f, the deviation per reversal equals `RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL`."""
     # --- arrange ----------------------
