@@ -74,10 +74,11 @@ class FunctionProperty(StrEnum):
       which the values of f at the 2 ends can't be told apart, because they differ by no more than rounding errors.
         - The score is 0 for a function that changes everywhere by more than rounding errors, and 1 for a constant
           function and for a pure step from a negative to a positive value.
-        - The score is already close to 1 for a function that changes in only a few percent of the interval. It hardly
-          rises further if that part gets narrower.
+        - The score is already close to 1 for a function that changes in only a few percent of the interval. The score
+          hardly rises further if f changes in an even smaller share of the interval.
         - The parts are the same as those of HIGH_DYNAMIC_RANGE. A part is left out if f has opposite signs at its 2
-          ends. The score is 0 if every part is left out.
+          ends. Otherwise a pure step from a negative to a positive value would score below 1, because f differs at the
+          2 ends of each part that contains the jump. The score is 0 if every part is left out.
     """
 
     MANY_ZEROES = "function_many_zeroes"

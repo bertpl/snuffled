@@ -26,7 +26,7 @@ def f_step_with_rounding_errors(x: float) -> float:
 
 
 def f_constant_far_from_root(x: float, distance: float) -> float:
-    """Return a line around the root at x = 0.1, which is constant from `distance` away from that root on."""
+    """Return a function that is a line up to `distance` away from its root at x = 0.1, and constant beyond that."""
     return max(-distance, min(distance, x - 0.1))
 
 
@@ -43,36 +43,26 @@ def f_mostly_zero(x: float) -> float:
 # ==================================================================================================
 @pytest.mark.parametrize("dx", [1e-14, 1e-9, 1e-4])
 @pytest.mark.parametrize(
-    "fun",
+    "fun, expected_score",
     [
-        lambda x: x - 0.1,
-        lambda x: 10 ** (15 * x),  # neighboring values can be told apart, even where f is nearly 0
-        lambda x: math.sinh(80 * x),  # most values are nearly 0 compared to the largest one
-        lambda x: 2e-309 * x,  # all values are subnormal
+        # f changes everywhere
+        (lambda x: x - 0.1, 0.0),
+        (lambda x: 10 ** (15 * x), 0.0),  # the values at the 2 ends can be told apart, even where f is nearly 0
+        (lambda x: math.sinh(80 * x), 0.0),  # most values are nearly 0 compared to the largest one
+        (lambda x: 2e-309 * x, 0.0),  # all values are subnormal
+        # f is constant or a pure step through 0, also with rounding errors
+        (lambda x: 0.0, 1.0),
+        (lambda x: 3.0, 1.0),
+        (lambda x: math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2, 1.0),
+        (lambda x: 5e-324 * round(4 * x), 1.0),  # the values differ by less than the tolerance for rounding errors
+        (f_step, 1.0),
+        (f_step_with_rounding_errors, 1.0),
     ],
 )
-def test_function_analyser_flat_intervals_is_zero(fun: Callable[[float], float], dx: float):
-    """The score is 0 for a function that changes everywhere."""
+def test_function_analyser_flat_intervals_extremes(fun: Callable[[float], float], expected_score: float, dx: float):
+    """The score is 0 for a function that changes everywhere, and 1 for a constant and for a pure step through 0."""
     # --- act / assert -----------------
-    assert _compute_score(fun, dx=dx) == 0.0
-
-
-@pytest.mark.parametrize("dx", [1e-14, 1e-9, 1e-4])
-@pytest.mark.parametrize(
-    "fun",
-    [
-        lambda x: 0.0,
-        lambda x: 3.0,
-        lambda x: math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2,
-        lambda x: 5e-324 * round(4 * x),  # the values differ by less than the tolerance for rounding errors
-        f_step,
-        f_step_with_rounding_errors,
-    ],
-)
-def test_function_analyser_flat_intervals_is_one(fun: Callable[[float], float], dx: float):
-    """The score is 1 for a constant and for a pure step through 0, also with rounding errors."""
-    # --- act / assert -----------------
-    assert _compute_score(fun, dx=dx) == 1.0
+    assert _compute_score(fun, dx=dx) == expected_score
 
 
 @pytest.mark.parametrize(
@@ -95,7 +85,7 @@ def test_function_analyser_flat_intervals_known_answers(fun: Callable[[float], f
 # ==================================================================================================
 #  Trends
 # ==================================================================================================
-def test_function_analyser_flat_intervals_rises_with_width_of_flat_part():
+def test_function_analyser_flat_intervals_rises_with_width_of_constant_part():
     """The score rises gradually from about 0 to about 1 as the constant part gets wider."""
 
     # --- arrange ----------------------
@@ -138,11 +128,9 @@ def test_function_analyser_flat_intervals_falls_with_noise():
 @pytest.mark.parametrize("scale", [-1.0, 2.0**-900, 2.0**900])
 def test_function_analyser_flat_intervals_unchanged_by_scaling(scale: float):
     """The score is the same if f is negated, or multiplied by a power of 2."""
+    # --- act --------------------------
+    score = _compute_score(partial(f_constant_far_from_root, distance=0.3))
+    score_of_scaled_f = _compute_score(lambda x: scale * f_constant_far_from_root(x, distance=0.3))
 
-    # --- arrange ----------------------
-    def scaled_f(x: float) -> float:
-        """Return a partly constant function, multiplied by `scale`."""
-        return scale * f_constant_far_from_root(x, distance=0.3)
-
-    # --- act / assert -----------------
-    assert _compute_score(scaled_f) == _compute_score(partial(f_constant_far_from_root, distance=0.3))
+    # --- assert -----------------------
+    assert score_of_scaled_f == score

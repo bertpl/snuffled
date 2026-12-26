@@ -39,7 +39,8 @@ class RandomSubIntervals:
         describes.
 
     `frac_indistinguishable_ends_without_opposite_signs` says how much of f is constant: the share of the sub-intervals
-    where f has the same value at both ends. The sub-intervals where f has opposite signs at the 2 ends are left out.
+    where the values of f at the 2 ends differ by no more than rounding errors. The sub-intervals where f has opposite
+    signs at the 2 ends are left out.
 
     Each array has 1 value per sub-interval.
     """
@@ -211,9 +212,9 @@ class RandomSubIntervals:
     def frac_indistinguishable_ends_without_opposite_signs(self) -> float:
         """Return the share of sub-intervals where rounding errors alone can cause the difference between the 2 ends.
 
-        A sub-interval is left out if f has opposite signs at its 2 ends, so this is a share of the other sub-intervals.
-        Otherwise a pure step could not reach a share of 1, because the sub-intervals that contain its jump have 2
-        different end values.
+        A sub-interval is left out if f has opposite signs at its 2 ends, so the result is a share of the other
+        sub-intervals. If those with opposite signs counted too, a pure step from a negative to a positive value could
+        not reach a share of 1, because the sub-intervals that contain its jump have 2 different end values.
 
         The share is 0.0 if every sub-interval is left out.
         """
