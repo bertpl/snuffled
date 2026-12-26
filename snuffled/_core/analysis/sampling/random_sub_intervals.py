@@ -38,6 +38,9 @@ class RandomSubIntervals:
       - `avg_relative_deviation_from_line_of_steepest_exp` is that average for the exponential that `d_avg_steepest_exp`
         describes.
 
+    `frac_indistinguishable_ends_without_opposite_signs` says how much of f is constant: the share of the sub-intervals
+    where f has the same value at both ends. The sub-intervals where f has opposite signs at the 2 ends are left out.
+
     Each array has 1 value per sub-interval.
     """
 
@@ -155,13 +158,7 @@ class RandomSubIntervals:
             np.abs(scaled_fx_inner) + np.abs(scaled_fx_closest_end)
         )
 
-        has_opposite_signs_at_ends = (np.minimum(self.fx_left, self.fx_right) < 0.0) & (
-            np.maximum(self.fx_left, self.fx_right) > 0.0
-        )
-        if np.all(has_opposite_signs_at_ends):
-            return 0.0
-        else:
-            return float(np.mean(relative_reversals[~has_opposite_signs_at_ends]))
+        return self._average_where_no_opposite_signs_at_ends(relative_reversals)
 
     @property
     def frac_reversals(self) -> float:
@@ -210,9 +207,26 @@ class RandomSubIntervals:
         )
         return sub_intervals_of_steepest_exp.avg_relative_deviation_from_line
 
+    @property
+    def frac_indistinguishable_ends_without_opposite_signs(self) -> float:
+        """Return the share of sub-intervals where rounding errors alone can cause the difference between the 2 ends.
+
+        A sub-interval is left out if f has opposite signs at its 2 ends, so this is a share of the other sub-intervals.
+        Otherwise a pure step could not reach a share of 1, because the sub-intervals that contain its jump have 2
+        different end values.
+
+        The share is 0.0 if every sub-interval is left out.
+        """
+        return self._average_where_no_opposite_signs_at_ends(are_indistinguishable(self.fx_left, self.fx_right))
+
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
+    @property
+    def _has_opposite_signs_at_ends(self) -> np.ndarray:
+        """Return whether f is negative at one end and positive at the other; an f of exactly 0 has no sign."""
+        return (np.minimum(self.fx_left, self.fx_right) < 0.0) & (np.maximum(self.fx_left, self.fx_right) > 0.0)
+
     @property
     def _fx_closest_end(self) -> np.ndarray:
         """Return the end value that differs least from `fx_inner`.
@@ -244,6 +258,14 @@ class RandomSubIntervals:
         """
         relative_widths = (self.x_right - self.x_left) / (self.x_max - self.x_min)
         return sys.float_info.max_exp * relative_widths
+
+    def _average_where_no_opposite_signs_at_ends(self, values: np.ndarray) -> float:
+        """Return the average over the sub-intervals without opposite signs at the ends, or 0.0 if there are none."""
+        has_opposite_signs_at_ends = self._has_opposite_signs_at_ends
+        if np.all(has_opposite_signs_at_ends):
+            return 0.0
+        else:
+            return float(np.mean(values[~has_opposite_signs_at_ends]))
 
     def _average_where_f_is_nonzero(self, n_doublings: np.ndarray) -> float:
         """Return the average over the sub-intervals with a nonzero f at both ends, or 0.0 if there are none."""

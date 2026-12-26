@@ -120,8 +120,11 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         return min(max(ratio_to_steepest_exp, 0.0), 1.0)
 
     def _extract_flat_intervals(self) -> float:
-        """Return the share of the pairs of neighboring grid samples whose 2 function values can't be told apart."""
-        return float(np.mean(self.function_sampler.is_fx_indistinguishable_from_next))
+        """Return the share of the random sub-intervals over which f doesn't change by more than rounding errors.
+
+        The sub-intervals where f has opposite signs at the 2 ends are left out, as `RandomSubIntervals` explains.
+        """
+        return self._random_sub_interval_sampler.random_sub_intervals.frac_indistinguishable_ends_without_opposite_signs
 
     # --------------------------------------------------------------------------
     #  Helpers
