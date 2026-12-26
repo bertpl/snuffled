@@ -7,7 +7,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from snuffled import Diagnostic, FunctionProperty, Snuffler
+from snuffled import Diagnostic, Snuffler
 from tests.helpers import noise_from_float, only_with_numba_jit
 
 
@@ -19,7 +19,7 @@ from tests.helpers import noise_from_float, only_with_numba_jit
     [
         lambda x: 1.0 + x * x,  # parabola, no root
         lambda x: x + 5.0,  # monotone, no root in [-1, 1]
-        lambda x: 1.0,  # flat constant (needs the discontinuity flat-guard)
+        lambda x: 1.0,  # flat constant
         lambda x: 0.0,  # zero everywhere, but without a sign change, so no root is found
     ],
 )
@@ -144,16 +144,6 @@ def _f_small_jump_at_root(x: float) -> float:
         return (x - 0.1) - 1e-3
 
 
-def _f_nan_beside_jump(x: float) -> float:
-    """Return a line with a jump away from its root, and NaN within 1e-7 to the right of the jump."""
-    if 0.6180339 <= x < 0.6180340:
-        return math.nan
-    elif x >= 0.6180340:
-        return x + 0.9
-    else:
-        return x - 0.1
-
-
 def _f_nan_at_root(x: float) -> float:
     """Return x, except within 1e-7 of its root, where the function returns NaN."""
     if abs(x) < 1e-7:
@@ -168,30 +158,27 @@ def _new_snuffler(fun: Callable[[float], float], n_fun_samples: int, seed: int =
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
-def test_snuffler_extract_all_uses_root_search_for_discontinuity_score(seed: int):
-    """The discontinuity score counts a small jump at a root, which only the samples of the root search reveal."""
-    # --- arrange ----------------------
-    snuffler = _new_snuffler(_f_small_jump_at_root, n_fun_samples=100, seed=seed)
-
-    # --- act --------------------------
-    props = snuffler.extract_all()
-
-    # --- assert -----------------------
-    assert props[FunctionProperty.DISCONTINUOUS] == pytest.approx(1 / 1001, rel=1e-6)
-
-
-@pytest.mark.parametrize("seed", [0, 1, 2])
 def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
-    """extract_all() flags a NaN that only the discontinuity score samples, so the diagnostics run after that score.
-
-    extract_diagnostics() doesn't flag the NaN, which shows that the sample grid and root finding miss it.
-    """
+    """extract_all() flags a NaN at points that extract_diagnostics() doesn't sample, so the diagnostics run last."""
     # --- arrange ----------------------
-    n_fun_samples = 1000
+    x_values_of_extract_diagnostics = set()
+
+    def line(x: float) -> float:
+        x_values_of_extract_diagnostics.add(x)
+        return x - 0.1
+
+    _ = _new_snuffler(line, n_fun_samples=100, seed=seed).extract_diagnostics()
+
+    def line_with_nan(x: float) -> float:
+        """Return the same line, but NaN at each point that extract_diagnostics() doesn't sample."""
+        if x in x_values_of_extract_diagnostics:
+            return x - 0.1
+        else:
+            return math.nan
 
     # --- act --------------------------
-    props = _new_snuffler(_f_nan_beside_jump, n_fun_samples, seed).extract_all()
-    diagnostics = _new_snuffler(_f_nan_beside_jump, n_fun_samples, seed).extract_diagnostics()
+    props = _new_snuffler(line_with_nan, n_fun_samples=100, seed=seed).extract_all()
+    diagnostics = _new_snuffler(line_with_nan, n_fun_samples=100, seed=seed).extract_diagnostics()
 
     # --- assert -----------------------
     assert props[Diagnostic.NAN_VALUES_DETECTED] == 1.0
@@ -205,10 +192,9 @@ def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
     "fun",
     [
         _f_small_jump_at_root,
-        _f_nan_beside_jump,
         _f_nan_at_root,
         lambda x: math.sin(200 * x),  # there are more roots than n_roots, so the analysis draws a subset of them
-        # these 2 functions vary at every scale, so their discontinuity score depends on which samples it uses
+        # these 2 functions vary at every scale, so any change in the samples that a score uses would change that score
         noise_from_float,
         lambda x: x * (1 + 0.5 * noise_from_float(x)),
     ],
@@ -240,10 +226,7 @@ def test_snuffler_extract_all_does_not_depend_on_earlier_calls(fun: Callable[[fl
     ],
 )
 def test_snuffler_extract_diagnostics_equals_diagnostics_of_extract_all(fun: Callable[[float], float]):
-    """extract_diagnostics() returns the diagnostics of extract_all(), also when it is called after extract_all().
-
-    `_f_nan_beside_jump` is left out, because only the discontinuity score of extract_all() samples its NaN.
-    """
+    """extract_diagnostics() returns the diagnostics of extract_all(), also when it is called after extract_all()."""
     # --- arrange ----------------------
     snuffler = _new_snuffler(fun, n_fun_samples=100)
 

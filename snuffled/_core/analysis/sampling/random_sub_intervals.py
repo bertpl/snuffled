@@ -1,5 +1,5 @@
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import ClassVar
 
 import numpy as np
@@ -27,7 +27,13 @@ class RandomSubIntervals:
 
     The relative reversal of a sub-interval says how far f moves in one direction and then back, compared to the size of
     f. `avg_relative_reversal` is the average over the sub-intervals, except those where f has opposite signs at the 2
-    ends.
+    ends. `frac_reversals` is the share of all sub-intervals in which f reverses its direction.
+
+    The relative deviation from a line of a sub-interval says how far the movement of f is from that of a straight line.
+    It compares the relative place of the inner point, from 0 at the left end to 1 at the right end, with the share of
+    the movement of f that happens before that point:
+      - `avg_relative_deviation_from_line` is the average for f, over all sub-intervals.
+      - `avg_relative_deviation_from_line_of_steepest_exp` is that average for the steepest exponential described above.
 
     Each array has 1 value per sub-interval.
     """
@@ -39,6 +45,18 @@ class RandomSubIntervals:
     #   - The relative reversal is almost 1 in those cases: it is the difference between the inner value and the closest
     #     end value, divided by the sum of their sizes, and one of these 2 values is negligibly small next to the other.
     AVG_RELATIVE_REVERSAL_OF_RANDOM_VALUES: ClassVar[float] = 2 / 3
+
+    # Noise raises `avg_relative_deviation_from_line`, because f at the inner point can lie between the 2 end values by
+    # chance. RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL is the total relative deviation that noise causes this
+    # way, divided by the number of reversals that the same noise causes. The value is not tuned: it is the product of
+    # 2 factors that hold for noise of any size:
+    #   - 1/2 is the number of sub-intervals whose inner value lies between the end values, per reversal. The inner
+    #     value is equally likely to be the lowest, the middle or the highest of the 3 values, and the lowest and the
+    #     highest are both reversals.
+    #   - 1/3 is the average relative deviation of such a sub-interval. The share of the movement before the inner point
+    #     and the relative place of that point are then 2 independent random numbers between 0 and 1, and such numbers
+    #     differ by 1/3 on average.
+    RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL: ClassVar[float] = (1 / 2) * (1 / 3)
 
     # x_min and x_max are the ends of the whole interval
     x_min: float
@@ -104,8 +122,7 @@ class RandomSubIntervals:
         An exponential doubles at a constant rate, so the number of doublings of a sub-interval is 1024 times its share
         of the width of the whole interval.
         """
-        relative_widths = (self.x_right - self.x_left) / (self.x_max - self.x_min)
-        return self._average_where_f_is_nonzero(sys.float_info.max_exp * relative_widths)
+        return self._average_where_f_is_nonzero(self._n_doublings_of_steepest_exp)
 
     @property
     def avg_relative_reversal(self) -> float:
@@ -123,11 +140,8 @@ class RandomSubIntervals:
 
         The average is 0.0 if every sub-interval is left out.
         """
-        fx_lowest_end = np.minimum(self.fx_left, self.fx_right)
-        fx_highest_end = np.maximum(self.fx_left, self.fx_right)
-        fx_closest_end = np.where(self.fx_inner > fx_highest_end, fx_highest_end, fx_lowest_end)
-        is_fx_inner_outside_end_values = (self.fx_inner < fx_lowest_end) | (self.fx_inner > fx_highest_end)
-        is_reversal = is_fx_inner_outside_end_values & ~are_indistinguishable(self.fx_inner, fx_closest_end)
+        is_reversal = self._is_reversal
+        fx_closest_end = self._fx_closest_end
 
         # Both values are divided by the larger |f| of the 2, so that their difference and sum can't overflow. That |f|
         # is above 0, because the 2 values differ.
@@ -139,15 +153,87 @@ class RandomSubIntervals:
             np.abs(scaled_fx_inner) + np.abs(scaled_fx_closest_end)
         )
 
-        has_opposite_signs_at_ends = (fx_lowest_end < 0.0) & (fx_highest_end > 0.0)
+        has_opposite_signs_at_ends = (np.minimum(self.fx_left, self.fx_right) < 0.0) & (
+            np.maximum(self.fx_left, self.fx_right) > 0.0
+        )
         if np.all(has_opposite_signs_at_ends):
             return 0.0
         else:
             return float(np.mean(relative_reversals[~has_opposite_signs_at_ends]))
 
+    @property
+    def frac_reversals(self) -> float:
+        """Return the share of all sub-intervals in which f reverses its direction by more than rounding errors."""
+        return float(np.mean(self._is_reversal))
+
+    @property
+    def avg_relative_deviation_from_line(self) -> float:
+        """Return the average relative deviation of f from a straight line, which lies between 0 and 1.
+
+        The relative deviation of a sub-interval is the difference between the share of the movement of f that happens
+        before the inner point, and the relative place of that point. Both are equal for a line.
+
+        The relative deviation is 0 if f reverses its direction, because `avg_relative_reversal` describes that case. It
+        is also 0 if rounding errors alone can cause the difference between the 2 end values.
+        """
+        can_deviate = ~self._is_reversal & ~are_indistinguishable(self.fx_left, self.fx_right)
+
+        # The values are divided by the larger |f| of the 2 ends, so that their differences can't overflow. That |f| is
+        # above 0, because the 2 values differ.
+        larger_abs_fx = np.maximum(np.abs(self.fx_left[can_deviate]), np.abs(self.fx_right[can_deviate]))
+        scaled_fx_left = self.fx_left[can_deviate] / larger_abs_fx
+        scaled_fx_right = self.fx_right[can_deviate] / larger_abs_fx
+        scaled_fx_inner = self.fx_inner[can_deviate] / larger_abs_fx
+        movement_shares = (scaled_fx_inner - scaled_fx_left) / (scaled_fx_right - scaled_fx_left)
+        # rounding errors of f can put fx_inner just outside the range between the 2 end values
+        movement_shares = np.clip(movement_shares, 0.0, 1.0)
+
+        relative_deviations = np.zeros(len(self.fx_inner))
+        relative_deviations[can_deviate] = np.abs(movement_shares - self._relative_places_in_sub_interval[can_deviate])
+        return float(np.mean(relative_deviations))
+
+    @property
+    def avg_relative_deviation_from_line_of_steepest_exp(self) -> float:
+        """Return the average relative deviation from a line of the exponential that `d_avg_steepest_exp` describes."""
+        # The relative deviation doesn't change if all 3 values of a sub-interval are multiplied by the same factor. So
+        # the values of the exponential are divided by the value at the right end, which keeps them from overflowing.
+        n_doublings = self._n_doublings_of_steepest_exp
+        steepest_exp = replace(
+            self,
+            fx_left=np.exp2(-n_doublings),
+            fx_right=np.ones(len(n_doublings)),
+            fx_inner=np.exp2(-n_doublings * (1.0 - self._relative_places_in_sub_interval)),
+        )
+        return steepest_exp.avg_relative_deviation_from_line
+
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
+    @property
+    def _fx_closest_end(self) -> np.ndarray:
+        """Return the end value that differs least from `fx_inner`; only valid where `fx_inner` is outside both."""
+        fx_highest_end = np.maximum(self.fx_left, self.fx_right)
+        return np.where(self.fx_inner > fx_highest_end, fx_highest_end, np.minimum(self.fx_left, self.fx_right))
+
+    @property
+    def _is_reversal(self) -> np.ndarray:
+        """Return whether f at the inner point lies outside the 2 end values by more than rounding errors."""
+        is_fx_inner_outside_end_values = (self.fx_inner < np.minimum(self.fx_left, self.fx_right)) | (
+            self.fx_inner > np.maximum(self.fx_left, self.fx_right)
+        )
+        return is_fx_inner_outside_end_values & ~are_indistinguishable(self.fx_inner, self._fx_closest_end)
+
+    @property
+    def _relative_places_in_sub_interval(self) -> np.ndarray:
+        """Return the place of each inner point in its sub-interval, from 0 at the left end to 1 at the right end."""
+        return (self.x_inner - self.x_left) / (self.x_right - self.x_left)
+
+    @property
+    def _n_doublings_of_steepest_exp(self) -> np.ndarray:
+        """Return the number of doublings of the exponential that `d_avg_steepest_exp` describes."""
+        relative_widths = (self.x_right - self.x_left) / (self.x_max - self.x_min)
+        return sys.float_info.max_exp * relative_widths
+
     def _average_where_f_is_nonzero(self, n_doublings: np.ndarray) -> float:
         """Return the average over the sub-intervals with a nonzero f at both ends, or 0.0 if there are none."""
         is_nonzero_at_both_ends = (self.fx_left != 0.0) & (self.fx_right != 0.0)

@@ -8,16 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
+- Restore `FunctionProperty.HIGH_DYNAMIC_RANGE`, which 0.2.1 had replaced, now measured at many scales
 
 ### Changed
-- **Breaking:** Replace `FunctionProperty.NONLINEAR` by `FunctionProperty.HIGH_DYNAMIC_RANGE`, a new score for how much the size of the function's values differs from place to place
 - Change every `RootProperty` score to describe only the neighborhood of a root
 - Change `FunctionProperty.NON_MONOTONIC` to how often the function reverses direction, and how far compared to its size
-- Change `FunctionProperty.DISCONTINUOUS` for functions such as noise
+- Change `FunctionProperty.NONLINEAR` to how far the function's movement is from that of a line, measured at many scales
 
 ### Deprecated
 
 ### Removed
+- Remove `FunctionProperty.DISCONTINUOUS`, because `FunctionProperty.NONLINEAR` now captures its effects
 
 ### Fixed
 - Fix wrong `FunctionProperty` and `RootProperty` scores for functions with very large or very small values

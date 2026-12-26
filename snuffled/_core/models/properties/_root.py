@@ -23,9 +23,9 @@ class RootProperty(StrEnum):
       stretch of zeros scores as infinitely flat.
     - DERIVATIVE_INFINITE: how steep f is around the root. If |f| grows as distance**p, the score is 1 - p for p < 1. If
       p is so close to 0 that f can hardly be told apart from a step, f scores partly or entirely on DISCONTINUOUS.
-    - DISCONTINUOUS: how much f looks like a step or a pole. A pure step scores 0.5, whereas it scores 1 on
-      FunctionProperty.DISCONTINUOUS. The score of a pole approaches 1 as the pole gets stronger. A continuous
-      function can score too: a very steep part looks like a step at every scale larger than its own width.
+    - DISCONTINUOUS: how much f looks like a step or a pole. A pure step scores 0.5. The score of a pole approaches 1
+      as the pole gets stronger. A continuous function can score too: a very steep part looks like a step at every
+      scale larger than its own width.
     - ASYMMETRIC: how much |f| differs between the 2 sides of the root.
     """
 

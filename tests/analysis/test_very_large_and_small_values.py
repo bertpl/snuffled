@@ -67,16 +67,21 @@ def test_properties_unchanged_by_scaling(fun: Callable[[float], float], k: int):
 
 @pytest.mark.filterwarnings("error:overflow encountered in subtract:RuntimeWarning")
 def test_differences_larger_than_the_largest_float():
-    """A step from the most negative to the largest float is scored as a pure step, without an overflow warning."""
+    """A step from the most negative to the largest float scores like one from -1 to 1, without an overflow warning."""
 
     # --- arrange ----------------------
     def step(x: float) -> float:
         return math.copysign(LARGEST_FLOAT, x - 0.3)
 
+    def small_step(x: float) -> float:
+        return math.copysign(1.0, x - 0.3)
+
     # --- act --------------------------
-    props = Snuffler(step, x_min=-1.0, x_max=1.0, dx=1e-9, seed=0).extract_all()
+    props, props_small_step = [
+        Snuffler(fun, x_min=-1.0, x_max=1.0, dx=1e-9, seed=0).extract_all() for fun in (step, small_step)
+    ]
 
     # --- assert -----------------------
-    assert props[FunctionProperty.DISCONTINUOUS] == pytest.approx(1.0)
+    assert props[FunctionProperty.NONLINEAR] == pytest.approx(props_small_step[FunctionProperty.NONLINEAR], rel=1e-9)
     assert props[FunctionProperty.NON_MONOTONIC] == 0.0
     assert props[FunctionProperty.FLAT_INTERVALS] > 0.99
