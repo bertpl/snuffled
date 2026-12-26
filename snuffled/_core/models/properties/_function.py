@@ -56,19 +56,20 @@ class FunctionProperty(StrEnum):
             - place is the place of the inner point, from 0 at the left end of the part to 1 at its right end.
             - share is |f_inner - f_left| / |f_right - f_left|, where f_inner, f_left and f_right are the values of f at
               the inner point and at the 2 ends.
-        - The deviation is 0 for a part in which f_inner lies above or below both end values by more than rounding
-          errors, which is a reversal. It is also 0 if the difference between f_left and f_right is no larger than
-          rounding errors.
+        - The deviation is 0 for a part with a reversal, which is a part in which f_inner lies above or below both end
+          values by more than rounding errors. The deviation is also 0 if the difference between f_left and f_right is
+          no larger than rounding errors.
         - The score is (avg_deviation - frac_reversals / 6) / avg_deviation_steepest_exp, limited to values from 0 to 1:
             - avg_deviation is the average deviation of f over all parts.
             - frac_reversals is the share of the parts with a reversal. The subtracted term is the average deviation
               that noise with this many reversals causes.
             - avg_deviation_steepest_exp is the average deviation of the steepest exponential, which HIGH_DYNAMIC_RANGE
               describes. The score is 1 for that exponential.
-        - A line with a little noise scores about 0.1, because the subtracted term removes only some of the deviation of
-          those parts over which the line moves about as much as the noise.
+        - A pure step scores less than about 0.2, except at a coarse `dx`, because the deviation is 0 for every part
+          that doesn't contain the step.
+        - A line with a little noise scores about 0.1. In parts over which the line moves about as much as the noise,
+          the noise causes more deviation than the subtracted term removes.
         - The parts are the same as those of HIGH_DYNAMIC_RANGE, but none of them is left out.
-        - A steep exponential scores high on both NONLINEAR and HIGH_DYNAMIC_RANGE.
     - FLAT_INTERVALS: the share of the pairs of neighboring samples whose 2 values of f can't be told apart, because
       they differ by no more than rounding errors.
         - The distances between neighboring samples are spread evenly on a logarithmic scale from `dx` upward, so

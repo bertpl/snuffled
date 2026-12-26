@@ -1,21 +1,14 @@
 import math
 from collections.abc import Callable
+from functools import partial
 
 import pytest
 
-from snuffled._core.analysis import FunctionSampler
 from snuffled._core.models import FunctionProperty
-from snuffled._core.utils.rng_seed import RngSeed
-from tests.analysis.helpers import new_function_analyser
+from tests.analysis.helpers import compute_function_score
 from tests.helpers import noise_from_float
 
-
-def _compute_score(fun: Callable[[float], float], *, dx: float = 1e-9, n_fun_samples: int = 10_000) -> float:
-    """Return the `NON_MONOTONIC` score of `fun` on [-1, 1]."""
-    function_sampler = FunctionSampler(
-        fun, x_min=-1.0, x_max=1.0, dx=dx, rng_seed=RngSeed(42), n_fun_samples=n_fun_samples, n_roots=100
-    )
-    return new_function_analyser(function_sampler).extract_property(FunctionProperty.NON_MONOTONIC)
+_compute_score = partial(compute_function_score, prop=FunctionProperty.NON_MONOTONIC)
 
 
 def _f_with_reversals(x: float, *, depth: float, frequency: float) -> float:

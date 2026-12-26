@@ -106,9 +106,9 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     def _extract_nonlinear(self) -> float:
         """Return the average relative deviation of f from a line, corrected for noise and limited to [0, 1].
 
-        The deviation that noise causes is subtracted. The rest is divided by the average relative deviation of the
-        steepest exponential that stays within the range of float64, so that exponential scores 1. `RandomSubIntervals`
-        defines that exponential, the relative deviation, and the deviation that noise causes per reversal.
+        The corrected average is divided by the average relative deviation of the steepest exponential that stays within
+        the range of float64, which gives that exponential a score of 1. `RandomSubIntervals` defines that exponential,
+        the relative deviation, and the deviation that noise causes per reversal.
         """
         sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
         avg_relative_deviation_caused_by_noise = (

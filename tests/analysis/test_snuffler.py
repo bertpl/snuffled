@@ -19,7 +19,7 @@ from tests.helpers import noise_from_float, only_with_numba_jit
     [
         lambda x: 1.0 + x * x,  # parabola, no root
         lambda x: x + 5.0,  # monotone, no root in [-1, 1]
-        lambda x: 1.0,  # flat constant
+        lambda x: 1.0,  # constant, no root
         lambda x: 0.0,  # zero everywhere, but without a sign change, so no root is found
     ],
 )
@@ -143,7 +143,7 @@ def _new_snuffler(fun: Callable[[float], float], n_fun_samples: int, seed: int =
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
-    """extract_all() flags a NaN at points that extract_diagnostics() doesn't sample, so the diagnostics run last."""
+    """The diagnostics run last, so extract_all() flags a NaN at points that only the other analyses sample."""
     # --- arrange ----------------------
     x_values_of_extract_diagnostics = set()
 
@@ -174,7 +174,7 @@ def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
 #  Repeated and combined calls
 # ==================================================================================================
 def _f_small_jump_at_root(x: float) -> float:
-    """Return a line that jumps through 0 at x = 0.1. The jump of 2e-3 is 1/1001 of the total rise over [-1, 1]."""
+    """Return a line that jumps through 0 at x = 0.1."""
     if x >= 0.1:
         return (x - 0.1) + 1e-3
     else:
@@ -195,7 +195,7 @@ def _f_nan_at_root(x: float) -> float:
         _f_small_jump_at_root,
         _f_nan_at_root,
         lambda x: math.sin(200 * x),  # there are more roots than n_roots, so the analysis draws a subset of them
-        # these 2 functions vary at every scale, so any change in the samples that a score uses would change that score
+        # these 2 functions vary at every scale, so any change in a score's samples would change that score
         noise_from_float,
         lambda x: x * (1 + 0.5 * noise_from_float(x)),
     ],

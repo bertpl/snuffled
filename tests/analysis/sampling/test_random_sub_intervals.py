@@ -312,7 +312,7 @@ def test_random_sub_intervals_avg_relative_deviation_from_line_of_steepest_exp()
     ones = np.ones(n)
     sub_intervals = _new_random_sub_intervals(n, rng, fx_left=ones, fx_inner=ones, fx_right=ones)
     # the exponential grows from 2**-512 to 2**512, which gives the same deviations as growing from 1 to 2**1024
-    exponential = replace(
+    sub_intervals_of_exponential = replace(
         sub_intervals,
         fx_left=np.exp2(512 * sub_intervals.x_left),
         fx_inner=np.exp2(512 * sub_intervals.x_inner),
@@ -321,5 +321,5 @@ def test_random_sub_intervals_avg_relative_deviation_from_line_of_steepest_exp()
 
     # --- act / assert -----------------
     assert sub_intervals.avg_relative_deviation_from_line_of_steepest_exp == pytest.approx(
-        exponential.avg_relative_deviation_from_line, rel=1e-9
+        sub_intervals_of_exponential.avg_relative_deviation_from_line, rel=1e-9
     )

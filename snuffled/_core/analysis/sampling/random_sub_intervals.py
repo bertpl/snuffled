@@ -32,8 +32,8 @@ class RandomSubIntervals:
     For each sub-interval, the relative deviation from a line says how far the movement of f is from that of a straight
     line.
 
-    The relative deviation compares the relative place of the inner point, from 0 at the left end to 1 at the right end,
-    with the share of the movement of f that happens before that point:
+    The relative deviation is the size of the difference between the relative place of the inner point, from 0 at the
+    left end to 1 at the right end, and the share of the movement of f that happens before that point:
       - `avg_relative_deviation_from_line` is the average for f, over all sub-intervals.
       - `avg_relative_deviation_from_line_of_steepest_exp` is that average for the exponential that `d_avg_steepest_exp`
         describes.
@@ -53,8 +53,8 @@ class RandomSubIntervals:
     # chance. RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL is the total relative deviation that noise causes this
     # way, divided by the number of reversals that the same noise causes.
     #
-    # The value holds for noise that is much larger than the other movement of f in a sub-interval, and whose values are
-    # spread evenly over a range of any size. It is the product of 2 factors:
+    # The value holds for noise that is much larger than the movement that f would have in a sub-interval without that
+    # noise, and whose values are spread evenly over a range of any size. The value is the product of 2 factors:
     #   - 1/2, because noise gives 1 sub-interval whose inner value lies between the end values for every 2 reversals.
     #     The inner value is equally likely to be the lowest, the middle or the highest of the 3 values, and f reverses
     #     its direction if the inner value is the lowest or the highest.
@@ -175,8 +175,8 @@ class RandomSubIntervals:
         The relative deviation of a sub-interval is the difference between the share of the movement of f that happens
         before the inner point, and the relative place of that point. Both are equal for a line.
 
-        The relative deviation is 0 if f reverses its direction, because `avg_relative_reversal` describes that case. It
-        is also 0 if rounding errors alone can cause the difference between the 2 end values.
+        The relative deviation is 0 if f reverses its direction, because `avg_relative_reversal` describes that case.
+        The relative deviation is also 0 if rounding errors alone can cause the difference between the 2 end values.
         """
         can_deviate = ~self._is_reversal & ~are_indistinguishable(self.fx_left, self.fx_right)
 
@@ -186,12 +186,14 @@ class RandomSubIntervals:
         scaled_fx_left = self.fx_left[can_deviate] / larger_abs_fx
         scaled_fx_right = self.fx_right[can_deviate] / larger_abs_fx
         scaled_fx_inner = self.fx_inner[can_deviate] / larger_abs_fx
-        movement_shares = (scaled_fx_inner - scaled_fx_left) / (scaled_fx_right - scaled_fx_left)
+        movement_shares_before_inner_point = (scaled_fx_inner - scaled_fx_left) / (scaled_fx_right - scaled_fx_left)
         # rounding errors of f can put fx_inner just outside the range between the 2 end values
-        movement_shares = np.clip(movement_shares, 0.0, 1.0)
+        movement_shares_before_inner_point = np.clip(movement_shares_before_inner_point, 0.0, 1.0)
 
         relative_deviations = np.zeros(len(self.fx_inner))
-        relative_deviations[can_deviate] = np.abs(movement_shares - self._relative_places_in_sub_interval[can_deviate])
+        relative_deviations[can_deviate] = np.abs(
+            movement_shares_before_inner_point - self._relative_places_in_sub_interval[can_deviate]
+        )
         return float(np.mean(relative_deviations))
 
     @property
@@ -200,13 +202,13 @@ class RandomSubIntervals:
         # The relative deviation doesn't change if all 3 values of a sub-interval are multiplied by the same factor. So
         # the values of the exponential are divided by the value at the right end, which keeps them from overflowing.
         n_doublings = self._n_doublings_of_steepest_exp
-        steepest_exp = replace(
+        sub_intervals_of_steepest_exp = replace(
             self,
             fx_left=np.exp2(-n_doublings),
             fx_right=np.ones(len(n_doublings)),
             fx_inner=np.exp2(-n_doublings * (1.0 - self._relative_places_in_sub_interval)),
         )
-        return steepest_exp.avg_relative_deviation_from_line
+        return sub_intervals_of_steepest_exp.avg_relative_deviation_from_line
 
     # --------------------------------------------------------------------------
     #  Helpers
@@ -235,7 +237,7 @@ class RandomSubIntervals:
 
     @property
     def _n_doublings_of_steepest_exp(self) -> np.ndarray:
-        """Return the number of doublings in each sub-interval of the exponential that `d_avg_steepest_exp` describes.
+        """Return how many times the exponential that `d_avg_steepest_exp` describes doubles in each sub-interval.
 
         An exponential doubles at a constant rate, so the number of doublings of a sub-interval is
         `sys.float_info.max_exp` times its share of the width of the whole interval.
