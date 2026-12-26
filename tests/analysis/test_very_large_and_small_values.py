@@ -74,6 +74,7 @@ def test_differences_larger_than_the_largest_float():
         return math.copysign(LARGEST_FLOAT, x - 0.3)
 
     def small_step(x: float) -> float:
+        """Return -1 to the left of x = 0.3, and 1 to the right of it."""
         return math.copysign(1.0, x - 0.3)
 
     # --- act --------------------------

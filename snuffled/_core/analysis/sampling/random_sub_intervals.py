@@ -29,11 +29,14 @@ class RandomSubIntervals:
     f. `avg_relative_reversal` is the average over the sub-intervals, except those where f has opposite signs at the 2
     ends. `frac_reversals` is the share of all sub-intervals in which f reverses its direction.
 
-    The relative deviation from a line of a sub-interval says how far the movement of f is from that of a straight line.
-    It compares the relative place of the inner point, from 0 at the left end to 1 at the right end, with the share of
-    the movement of f that happens before that point:
+    For each sub-interval, the relative deviation from a line says how far the movement of f is from that of a straight
+    line.
+
+    The relative deviation compares the relative place of the inner point, from 0 at the left end to 1 at the right end,
+    with the share of the movement of f that happens before that point:
       - `avg_relative_deviation_from_line` is the average for f, over all sub-intervals.
-      - `avg_relative_deviation_from_line_of_steepest_exp` is that average for the steepest exponential described above.
+      - `avg_relative_deviation_from_line_of_steepest_exp` is that average for the exponential that `d_avg_steepest_exp`
+        describes.
 
     Each array has 1 value per sub-interval.
     """
@@ -48,14 +51,16 @@ class RandomSubIntervals:
 
     # Noise raises `avg_relative_deviation_from_line`, because f at the inner point can lie between the 2 end values by
     # chance. RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL is the total relative deviation that noise causes this
-    # way, divided by the number of reversals that the same noise causes. The value is not tuned: it is the product of
-    # 2 factors that hold for noise of any size:
-    #   - 1/2 is the number of sub-intervals whose inner value lies between the end values, per reversal. The inner
-    #     value is equally likely to be the lowest, the middle or the highest of the 3 values, and the lowest and the
-    #     highest are both reversals.
-    #   - 1/3 is the average relative deviation of such a sub-interval. The share of the movement before the inner point
-    #     and the relative place of that point are then 2 independent random numbers between 0 and 1, and such numbers
-    #     differ by 1/3 on average.
+    # way, divided by the number of reversals that the same noise causes.
+    #
+    # The value holds for noise that is much larger than the other movement of f in a sub-interval, and whose values are
+    # spread evenly over a range of any size. It is the product of 2 factors:
+    #   - 1/2, because noise gives 1 sub-interval whose inner value lies between the end values for every 2 reversals.
+    #     The inner value is equally likely to be the lowest, the middle or the highest of the 3 values, and f reverses
+    #     its direction if the inner value is the lowest or the highest.
+    #   - 1/3, because this is the average relative deviation of a sub-interval whose inner value lies between the end
+    #     values. The share of the movement before the inner point and the relative place of that point are then 2
+    #     independent random numbers between 0 and 1, and such numbers differ by 1/3 on average.
     RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL: ClassVar[float] = (1 / 2) * (1 / 3)
 
     # x_min and x_max are the ends of the whole interval
@@ -118,9 +123,6 @@ class RandomSubIntervals:
 
         That exponential grows from 1 at x_min to the largest float at x_max, which takes `sys.float_info.max_exp`
         doublings: 1024, because the largest float is just below 2**1024.
-
-        An exponential doubles at a constant rate, so the number of doublings of a sub-interval is 1024 times its share
-        of the width of the whole interval.
         """
         return self._average_where_f_is_nonzero(self._n_doublings_of_steepest_exp)
 
@@ -211,7 +213,10 @@ class RandomSubIntervals:
     # --------------------------------------------------------------------------
     @property
     def _fx_closest_end(self) -> np.ndarray:
-        """Return the end value that differs least from `fx_inner`; only valid where `fx_inner` is outside both."""
+        """Return the end value that differs least from `fx_inner`.
+
+        The result is only valid where `fx_inner` lies outside the range between the 2 end values.
+        """
         fx_highest_end = np.maximum(self.fx_left, self.fx_right)
         return np.where(self.fx_inner > fx_highest_end, fx_highest_end, np.minimum(self.fx_left, self.fx_right))
 
@@ -230,7 +235,11 @@ class RandomSubIntervals:
 
     @property
     def _n_doublings_of_steepest_exp(self) -> np.ndarray:
-        """Return the number of doublings of the exponential that `d_avg_steepest_exp` describes."""
+        """Return the number of doublings in each sub-interval of the exponential that `d_avg_steepest_exp` describes.
+
+        An exponential doubles at a constant rate, so the number of doublings of a sub-interval is
+        `sys.float_info.max_exp` times its share of the width of the whole interval.
+        """
         relative_widths = (self.x_right - self.x_left) / (self.x_max - self.x_min)
         return sys.float_info.max_exp * relative_widths
 

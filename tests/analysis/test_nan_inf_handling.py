@@ -103,7 +103,7 @@ def test_extract_all_inf_completes_and_flags():
 
 
 def test_extract_all_pole_has_finite_properties():
-    """Every property is finite for a function with a pole, which scores as a pole at its sign change."""
+    """Every property is finite for a function with a pole, and that pole scores on `RootProperty.DISCONTINUOUS`."""
     # --- act --------------------------
     props = Snuffler(fun=_f_pole, x_min=-1.0, x_max=1.0, dx=1e-9, seed=42).extract_all()
 

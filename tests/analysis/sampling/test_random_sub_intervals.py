@@ -216,7 +216,8 @@ def test_random_sub_intervals_avg_relative_reversal_extreme_values(
 @pytest.mark.parametrize(
     "fx_left, fx_inner, fx_right, expected_frac_reversals, expected_avg_relative_deviation",
     [
-        # f moves in 1 direction; the inner point lies in the middle, so a line has half of its movement before it
+        # f moves in 1 direction; the inner point lies in the middle, so half of the movement of a line happens before
+        # that point
         ([1.0], [2.0], [3.0], 0.0, 0.0),
         ([3.0], [2.0], [1.0], 0.0, 0.0),
         ([-1.0], [0.0], [1.0], 0.0, 0.0),
@@ -284,14 +285,14 @@ def test_random_sub_intervals_avg_relative_deviation_from_line_extreme_values(
 
 
 def test_random_sub_intervals_deviation_from_line_per_noise_reversal():
-    """Random values of f have 2/3 reversals and an average deviation of 1/9, in the proportion of the constant."""
+    """For random values of f, the deviation per reversal equals `RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL`."""
     # --- arrange ----------------------
     n = 1_000_000
     rng = np.random.default_rng(42)
     fx_left, fx_inner, fx_right = rng.uniform(-1.0, 1.0, size=(3, n))
+    sub_intervals = _new_random_sub_intervals(n, rng, fx_left=fx_left, fx_inner=fx_inner, fx_right=fx_right)
 
     # --- act --------------------------
-    sub_intervals = _new_random_sub_intervals(n, rng, fx_left=fx_left, fx_inner=fx_inner, fx_right=fx_right)
     frac_reversals = sub_intervals.frac_reversals
     avg_relative_deviation = sub_intervals.avg_relative_deviation_from_line
 
@@ -304,14 +305,12 @@ def test_random_sub_intervals_deviation_from_line_per_noise_reversal():
 
 
 def test_random_sub_intervals_avg_relative_deviation_from_line_of_steepest_exp():
-    """The reference equals the average deviation of an exponential that doubles 1024 times over [-1, 1]."""
+    """The steepest exponential has the average deviation of an exponential that doubles 1024 times over [-1, 1]."""
     # --- arrange ----------------------
     n = 1000
     rng = np.random.default_rng(42)
     ones = np.ones(n)
     sub_intervals = _new_random_sub_intervals(n, rng, fx_left=ones, fx_inner=ones, fx_right=ones)
-
-    # --- act --------------------------
     # the exponential grows from 2**-512 to 2**512, which gives the same deviations as growing from 1 to 2**1024
     exponential = replace(
         sub_intervals,
@@ -320,7 +319,7 @@ def test_random_sub_intervals_avg_relative_deviation_from_line_of_steepest_exp()
         fx_right=np.exp2(512 * sub_intervals.x_right),
     )
 
-    # --- assert -----------------------
+    # --- act / assert -----------------
     assert sub_intervals.avg_relative_deviation_from_line_of_steepest_exp == pytest.approx(
         exponential.avg_relative_deviation_from_line, rel=1e-9
     )

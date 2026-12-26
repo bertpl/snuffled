@@ -136,22 +136,6 @@ def test_snuffler_extract_all():
 # ==================================================================================================
 #  Order of the analyses
 # ==================================================================================================
-def _f_small_jump_at_root(x: float) -> float:
-    """Return a line that jumps through 0 at x = 0.1. The jump of 2e-3 is 1/1001 of the total rise over [-1, 1]."""
-    if x >= 0.1:
-        return (x - 0.1) + 1e-3
-    else:
-        return (x - 0.1) - 1e-3
-
-
-def _f_nan_at_root(x: float) -> float:
-    """Return x, except within 1e-7 of its root, where the function returns NaN."""
-    if abs(x) < 1e-7:
-        return math.nan
-    else:
-        return x
-
-
 def _new_snuffler(fun: Callable[[float], float], n_fun_samples: int, seed: int = 42) -> Snuffler:
     """Return a `Snuffler` of `fun` on [-1, 1] that analyzes only a few roots."""
     return Snuffler(fun=fun, x_min=-1.0, x_max=1.0, dx=1e-9, seed=seed, n_fun_samples=n_fun_samples, n_roots=10)
@@ -164,6 +148,7 @@ def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
     x_values_of_extract_diagnostics = set()
 
     def line(x: float) -> float:
+        """Return x - 0.1, and record x in `x_values_of_extract_diagnostics`."""
         x_values_of_extract_diagnostics.add(x)
         return x - 0.1
 
@@ -188,6 +173,22 @@ def test_snuffler_extract_all_runs_diagnostics_last(seed: int):
 # ==================================================================================================
 #  Repeated and combined calls
 # ==================================================================================================
+def _f_small_jump_at_root(x: float) -> float:
+    """Return a line that jumps through 0 at x = 0.1. The jump of 2e-3 is 1/1001 of the total rise over [-1, 1]."""
+    if x >= 0.1:
+        return (x - 0.1) + 1e-3
+    else:
+        return (x - 0.1) - 1e-3
+
+
+def _f_nan_at_root(x: float) -> float:
+    """Return x, except within 1e-7 of its root, where the function returns NaN."""
+    if abs(x) < 1e-7:
+        return math.nan
+    else:
+        return x
+
+
 @pytest.mark.parametrize(
     "fun",
     [

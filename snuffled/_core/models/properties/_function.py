@@ -49,23 +49,24 @@ class FunctionProperty(StrEnum):
         - The score is 0 for a function whose |f| differs less than that of a line, such as a step from -1 to 1.
         - The score is computed without the roots, so a function without roots can also score above 0.
         - A part with an end at which f is exactly 0 is left out. The score is 0 if every part is left out.
-    - NONLINEAR: how far the movement of f is from that of a line, whether through a jump, a steep part or a bend. For
-      each of many random parts of the whole interval, the score compares the place of a random inner point with the
-      share of the movement of f that happens before that point.
+    - NONLINEAR: how far the movement of f is from that of a line, whether through a jump, a steep part or a bend.
+        - For each of many random parts of the whole interval, the score compares the place of a random inner point with
+          the share of the movement of f that happens before that point.
         - The deviation of a part is |share - place|, which is 0 for a line:
             - place is the place of the inner point, from 0 at the left end of the part to 1 at its right end.
             - share is |f_inner - f_left| / |f_right - f_left|, where f_inner, f_left and f_right are the values of f at
               the inner point and at the 2 ends.
-        - The deviation is 0 for a part that counts as a reversal, as NON_MONOTONIC describes, and if the difference
-          between f_left and f_right is no larger than rounding errors.
+        - The deviation is 0 for a part in which f_inner lies above or below both end values by more than rounding
+          errors, which is a reversal. It is also 0 if the difference between f_left and f_right is no larger than
+          rounding errors.
         - The score is (avg_deviation - frac_reversals / 6) / avg_deviation_steepest_exp, limited to values from 0 to 1:
             - avg_deviation is the average deviation of f over all parts.
-            - frac_reversals is the share of the parts that count as a reversal by more than rounding errors. The
-              subtracted term is the average deviation that noise with this many reversals causes.
+            - frac_reversals is the share of the parts with a reversal. The subtracted term is the average deviation
+              that noise with this many reversals causes.
             - avg_deviation_steepest_exp is the average deviation of the steepest exponential, which HIGH_DYNAMIC_RANGE
               describes. The score is 1 for that exponential.
-        - A line with a little noise scores about 0.1, because the subtracted term removes only a part of the deviation
-          where the noise is about as large as the movement of the line.
+        - A line with a little noise scores about 0.1, because the subtracted term removes only some of the deviation of
+          those parts over which the line moves about as much as the noise.
         - The parts are the same as those of HIGH_DYNAMIC_RANGE, but none of them is left out.
         - A steep exponential scores high on both NONLINEAR and HIGH_DYNAMIC_RANGE.
     - FLAT_INTERVALS: the share of the pairs of neighboring samples whose 2 values of f can't be told apart, because

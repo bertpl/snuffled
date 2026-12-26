@@ -64,6 +64,7 @@ def test_function_analyser_nonlinear_steepest_exponential(dx: float):
 
     # --- arrange ----------------------
     def steepest_exp(x: float) -> float:
+        """Return the exponential that grows from 1 at x = -1 to the largest float at x = 1."""
         # 2.0**1024 raises an OverflowError, and only x = 1 reaches it
         if x < 1.0:
             return 2.0 ** (512 * (x + 1))
