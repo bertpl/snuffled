@@ -358,7 +358,7 @@ def test_random_sub_intervals_frac_opposite_signs_at_ends(
 def test_random_sub_intervals_max_frac_opposite_signs_at_ends_of_function_with_1_root(
     x_left: list[float], x_right: list[float], expected_max_frac: float
 ):
-    """The result is the largest number of sub-intervals that overlap in 1 point, divided by the number of them all."""
+    """The result is the largest share of the sub-intervals that overlap in 1 point."""
     # --- arrange ----------------------
     ones = [1.0] * len(x_left)
     sub_intervals = _new_sub_intervals(x_left=x_left, x_right=x_right, fx_left=ones, fx_right=ones)

@@ -247,11 +247,12 @@ class RandomSubIntervals:
         """
         # On average over many random sub-intervals, a root in the middle of the whole interval gives the largest share.
         # On the sub-intervals of this object, a root elsewhere can give a larger share, so all places are considered.
+        #
         # The number of overlapping sub-intervals rises only at left ends, so it reaches its maximum at one of them.
         sorted_x_left, sorted_x_right = np.sort(self.x_left), np.sort(self.x_right)
-        n_started = np.searchsorted(sorted_x_left, sorted_x_left, side="right")
-        n_ended = np.searchsorted(sorted_x_right, sorted_x_left, side="left")
-        return float(np.max(n_started - n_ended)) / len(self.x_left)
+        n_sub_intervals_started = np.searchsorted(sorted_x_left, sorted_x_left, side="right")
+        n_sub_intervals_ended = np.searchsorted(sorted_x_right, sorted_x_left, side="left")
+        return float(np.max(n_sub_intervals_started - n_sub_intervals_ended)) / len(self.x_left)
 
     # --------------------------------------------------------------------------
     #  Helpers

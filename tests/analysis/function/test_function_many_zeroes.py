@@ -79,7 +79,7 @@ def test_function_analyser_many_zeroes_is_zero(fun: Callable[[float], float], dx
     ],
 )
 def test_function_analyser_many_zeroes_known_answers(fun: Callable[[float], float], expected_score: float):
-    """The score matches its known value for evenly spread roots, for random signs, and for an f of mostly 1 sign."""
+    """The score matches its known value, also for random signs and if f has the same sign on most of the interval."""
     # --- act / assert -----------------
     assert _compute_score(fun) == pytest.approx(expected_score, abs=0.05)
 

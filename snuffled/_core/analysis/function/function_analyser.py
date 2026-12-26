@@ -64,16 +64,19 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
     def _extract_many_zeroes(self) -> float:
         """Return the share of sub-intervals with opposite signs at the ends, rescaled to a score from 0 to 1.
 
-        The score is 0 for the largest share that a function with 1 root can give, and 1 for the share of random signs.
-        Shares outside that range are limited to 0 or 1. `RandomSubIntervals` defines all 3 shares.
+        The score is 0 up to the largest share that a function with 1 root can give, and 1 from the share that a
+        function with random signs gives. Between those 2 shares, the score rises linearly. `RandomSubIntervals` defines
+        the shares.
         """
         sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
         max_frac_opposite_signs_with_1_root = sub_intervals.max_frac_opposite_signs_at_ends_of_function_with_1_root
         frac_opposite_signs_of_random_signs = sub_intervals.FRAC_OPPOSITE_SIGNS_AT_ENDS_OF_RANDOM_SIGNS
 
-        # If `dx` is coarse, every sub-interval covers a large part of the whole interval, so a function with 1 root can
-        # have opposite signs at the ends of as many sub-intervals as a function with random signs. Those 2 functions
-        # can't be told apart then, so the score doesn't report many roots.
+        # The smallest width of the sub-intervals grows with `dx`. If `dx` is coarse, every sub-interval covers much of
+        # the whole interval, so a function with 1 root can have opposite signs at the ends of as many sub-intervals as
+        # a function with random signs.
+        #
+        # Those 2 functions can't be told apart then, so the score doesn't report many roots.
         if max_frac_opposite_signs_with_1_root >= frac_opposite_signs_of_random_signs:
             return 0.0
 
