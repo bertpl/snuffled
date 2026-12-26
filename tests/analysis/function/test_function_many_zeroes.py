@@ -2,38 +2,19 @@ import math
 from collections.abc import Callable
 from functools import partial
 
+import numpy as np
 import pytest
 
-from snuffled._core.analysis.sampling import FunctionSampler
 from snuffled._core.models import FunctionProperty
-from snuffled._core.utils.rng_seed import RngSeed
-from tests.analysis.helpers import new_function_analyser
+from tests.analysis.helpers import compute_function_score
 from tests.helpers import noise_from_float
 
-_DX = 1e-6
-
-
-def _extract_many_zeroes(fun: Callable[[float], float], *, seed: int = 42, n_roots: int = 100) -> float:
-    """Return the many zeroes score of `fun` on [-1, 1]."""
-    function_sampler = FunctionSampler(
-        n_roots=n_roots, fun=fun, x_min=-1.0, x_max=1.0, dx=_DX, rng_seed=RngSeed(seed), n_fun_samples=10_000
-    )
-    return new_function_analyser(function_sampler).extract_property(FunctionProperty.MANY_ZEROES)
+_compute_score = partial(compute_function_score, prop=FunctionProperty.MANY_ZEROES)
 
 
 # ==================================================================================================
 #  Test functions      (for range [-1,1])
 # ==================================================================================================
-def f_linear(x: float) -> float:
-    """Return a line with 1 root."""
-    return x - 0.123456789
-
-
-def f_noisy_linear(x: float) -> float:
-    """Return a line with noise that adds sign changes within about 1e-12 of its root."""
-    return (x - 0.123456789) + 1e-12 * noise_from_float(x)
-
-
 def f_zero_on_stretch(x: float) -> float:
     """Return a function that is exactly 0 from its only root on."""
     return min(x - 0.123456789, 0.0)
@@ -47,62 +28,97 @@ def f_underflowing(x: float) -> float:
         return x * math.exp(-1 / (x * x))
 
 
-def f_sine(x: float, n_function_roots: int) -> float:
+def f_sine(x: float, *, n_function_roots: int) -> float:
     """Return a sine with `n_function_roots` evenly spread roots."""
     return math.sin(1.0 + x * n_function_roots * 0.5 * math.pi)
 
 
-def f_cluster(x: float, n_function_roots: int, width: float) -> float:
-    """Return a function with `n_function_roots` roots, evenly spread within `width` around x = 0.1."""
-    x_in_cluster = (x - 0.1) / width
-    if abs(x_in_cluster) < 0.5:
-        return math.sin(n_function_roots * math.pi * (x_in_cluster + 0.5) - 0.5 * math.pi)
-    else:
-        return math.copysign(1.0, x_in_cluster)
+def f_cluster(x: float, *, n_function_roots: int, width: float) -> float:
+    """Return a line with waves that give it about `n_function_roots` roots, all within `width` around x = 0.1."""
+    return (x - 0.1) + 0.5 * width * math.sin(n_function_roots * math.pi * (x - 0.1) / width)
 
 
 # ==================================================================================================
-#  Tests
+#  Functions with a known answer
 # ==================================================================================================
-@pytest.mark.parametrize("fun", [lambda x: 1 + x * x, f_linear, f_noisy_linear, f_zero_on_stretch, f_underflowing])
-def test_function_analyser_many_zeroes_at_most_1_root(fun: Callable[[float], float]):
-    """The score is exactly 0 for a function with at most 1 sign change on the sample grid."""
+# the coarsest dx only allows 100 samples
+@pytest.mark.parametrize("dx, n_fun_samples", [(1e-14, 10_000), (1e-9, 10_000), (1e-4, 10_000), (1e-2, 100)])
+@pytest.mark.parametrize(
+    "fun",
+    [
+        # f has no root
+        lambda x: 0.0,
+        lambda x: 1 + x * x,
+        # f has 1 root, at different places
+        lambda x: x + 0.99,
+        lambda x: x,
+        lambda x: x - 0.3,
+        # f changes sign once, without passing through a normal root
+        lambda x: math.copysign(1.0, x - 0.1),
+        lambda x: 1 / (x - 0.123456789),
+        f_zero_on_stretch,
+        f_underflowing,
+    ],
+)
+def test_function_analyser_many_zeroes_is_zero(fun: Callable[[float], float], dx: float, n_fun_samples: int):
+    """The score is exactly 0 for a function with at most 1 sign change, wherever that is, also at a coarse `dx`."""
     # --- act / assert -----------------
-    assert _extract_many_zeroes(fun) == 0.0
+    assert _compute_score(fun, dx=dx, n_fun_samples=n_fun_samples) == 0.0
 
 
-@pytest.mark.parametrize("n_function_roots", [2, 3, 10, 100, 1000])
-@pytest.mark.parametrize("n_roots", [10, 100])
-def test_function_analyser_many_zeroes_evenly_spread_roots(n_function_roots: int, n_roots: int):
-    """The score of n evenly spread roots is log(n) / log(width / dx), also if only some of them are analyzed."""
+@pytest.mark.parametrize(
+    "fun, expected_score",
+    [
+        (partial(f_sine, n_function_roots=11), 0.20),
+        (partial(f_sine, n_function_roots=101), 0.46),
+        (partial(f_sine, n_function_roots=1001), 0.77),
+        (partial(f_sine, n_function_roots=10_001), 0.98),
+        (noise_from_float, 0.98),
+        # f has 1 sign on most of the interval
+        (lambda x: math.sin(1e4 * x) + 0.9, 0.29),
+    ],
+)
+def test_function_analyser_many_zeroes_known_answers(fun: Callable[[float], float], expected_score: float):
+    """The score matches its known value for evenly spread roots and for random signs."""
+    # --- act / assert -----------------
+    assert _compute_score(fun) == pytest.approx(expected_score, abs=0.05)
+
+
+# ==================================================================================================
+#  Trends
+# ==================================================================================================
+def test_function_analyser_many_zeroes_rises_with_number_of_roots():
+    """The score rises gradually with the number of evenly spread roots."""
     # --- act --------------------------
-    score = _extract_many_zeroes(partial(f_sine, n_function_roots=n_function_roots), n_roots=n_roots)
+    scores = [_compute_score(partial(f_sine, n_function_roots=n)) for n in [3, 10, 30, 100, 300, 1000, 3000]]
 
     # --- assert -----------------------
-    assert score == pytest.approx(math.log(n_function_roots) / math.log(2.0 / _DX), abs=0.02)
+    assert 0.0 <= scores[0] < 0.1
+    assert np.all(np.diff(scores) > 0.02)
+    assert np.all(np.diff(scores) < 0.25)
 
 
-@pytest.mark.parametrize("n_function_roots, width", [(11, 0.1), (101, 0.1), (1001, 0.1), (101, 0.03)])
-def test_function_analyser_many_zeroes_clustered_roots(n_function_roots: int, width: float):
-    """Roots that are clustered score higher than equally many roots that are evenly spread."""
+def test_function_analyser_many_zeroes_falls_as_roots_cluster():
+    """The score falls to about 0 as the same number of roots gets concentrated in a smaller part of the interval."""
     # --- act --------------------------
-    score_of_cluster = _extract_many_zeroes(partial(f_cluster, n_function_roots=n_function_roots, width=width))
-    score_of_evenly_spread_roots = _extract_many_zeroes(partial(f_sine, n_function_roots=n_function_roots))
+    scores = [_compute_score(partial(f_cluster, n_function_roots=101, width=width)) for width in [1.2, 0.4, 0.05]]
 
     # --- assert -----------------------
-    # max_score is the score of a function whose roots fill the whole interval, as close together as in the cluster
-    max_score = math.log(n_function_roots * 2.0 / width) / math.log(2.0 / _DX)
-    assert score_of_evenly_spread_roots + 0.05 < score_of_cluster < max_score
+    assert scores[0] > 0.2
+    assert scores[0] > scores[1] + 0.05 > scores[2] + 0.1
+    assert scores[2] < 0.02
 
 
-def test_function_analyser_many_zeroes_more_roots_than_grid_resolves():
-    """The score keeps rising with the number of roots when the sample grid can no longer resolve them."""
+# ==================================================================================================
+#  Invariances
+# ==================================================================================================
+# negating f(x), or multiplying it by a power of 2, adds no rounding errors to f(x)
+@pytest.mark.parametrize("scale", [-1.0, 2.0**-900, 2.0**900])
+def test_function_analyser_many_zeroes_unchanged_by_scaling(scale: float):
+    """The score is the same if f is negated, or multiplied by a power of 2."""
     # --- act --------------------------
-    scores = [
-        _extract_many_zeroes(partial(f_sine, n_function_roots=n_function_roots))
-        for n_function_roots in [10**3, 10**4, 10**5, 10**7]
-    ]
+    score = _compute_score(partial(f_sine, n_function_roots=30))
+    score_of_scaled_f = _compute_score(lambda x: scale * f_sine(x, n_function_roots=30))
 
     # --- assert -----------------------
-    assert all(score_2 > score_1 + 0.1 for score_1, score_2 in zip(scores[:-1], scores[1:]))
-    assert 0.9 < scores[-1] <= 1.0
+    assert score_of_scaled_f == score

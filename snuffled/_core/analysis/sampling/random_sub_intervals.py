@@ -42,6 +42,11 @@ class RandomSubIntervals:
     where the values of f at the 2 ends differ by no more than rounding errors. The sub-intervals where f has opposite
     signs at the 2 ends are left out.
 
+    2 shares of all sub-intervals say how often f changes sign between 2 places:
+      - `frac_opposite_signs_at_ends` is the share where f has opposite signs at the 2 ends.
+      - `max_frac_opposite_signs_at_ends_of_function_with_1_root` is the largest such share that a function with 1 root
+        can have on the same sub-intervals.
+
     Each array has 1 value per sub-interval.
     """
 
@@ -66,6 +71,10 @@ class RandomSubIntervals:
     #     values. The share of the movement before the inner point and the relative place of that point are then 2
     #     independent random numbers between 0 and 1, and such numbers differ by 1/3 on average.
     RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL: ClassVar[float] = (1 / 2) * (1 / 3)
+
+    # FRAC_OPPOSITE_SIGNS_AT_ENDS_OF_RANDOM_SIGNS is the `frac_opposite_signs_at_ends` of values whose signs are random:
+    # the sign at the right end is equally likely to be that at the left end or the opposite one.
+    FRAC_OPPOSITE_SIGNS_AT_ENDS_OF_RANDOM_SIGNS: ClassVar[float] = 1 / 2
 
     # x_min and x_max are the ends of the whole interval
     x_min: float
@@ -222,6 +231,27 @@ class RandomSubIntervals:
         """
         is_indistinguishable = are_indistinguishable(self.fx_left, self.fx_right)
         return self._average_where(is_indistinguishable, ~self._has_opposite_signs_at_ends)
+
+    @property
+    def frac_opposite_signs_at_ends(self) -> float:
+        """Return the share of all sub-intervals where f has opposite signs at the 2 ends."""
+        return float(np.mean(self._has_opposite_signs_at_ends))
+
+    @property
+    def max_frac_opposite_signs_at_ends_of_function_with_1_root(self) -> float:
+        """Return the largest `frac_opposite_signs_at_ends` of a function with 1 root, over all places of that root.
+
+        Such a function has opposite signs at the ends of exactly those sub-intervals that contain its root. So the
+        result is the largest number of sub-intervals that overlap in 1 point, divided by the number of sub-intervals.
+
+        On average over many random sub-intervals, a root in the middle of the whole interval gives the largest share.
+        On these sub-intervals, a root elsewhere can give a larger one, so the middle alone is not the maximum.
+        """
+        # the number of overlapping sub-intervals only rises at a left end, so the maximum lies at 1 of the left ends
+        sorted_x_left, sorted_x_right = np.sort(self.x_left), np.sort(self.x_right)
+        n_started = np.searchsorted(sorted_x_left, sorted_x_left, side="right")
+        n_ended = np.searchsorted(sorted_x_right, sorted_x_left, side="left")
+        return float(np.max(n_started - n_ended)) / len(self.x_left)
 
     # --------------------------------------------------------------------------
     #  Helpers

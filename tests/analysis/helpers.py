@@ -8,12 +8,9 @@ from snuffled._core.utils.rng_seed import RngSeed
 
 
 def new_function_analyser(function_sampler: FunctionSampler, *, seed: int = 42) -> FunctionAnalyser:
-    """Return a `FunctionAnalyser` whose random sub-intervals, and samples around the roots, follow from `seed`."""
-    rng_seed = RngSeed(seed)
-    return FunctionAnalyser(
-        RootSurroundingsSampler(function_sampler, rng_seed),
-        RandomSubIntervalSampler(function_sampler, rng_seed, min_width=_new_analysis_scales(function_sampler).boundary),
-    )
+    """Return a `FunctionAnalyser` whose random sub-intervals follow from `seed`."""
+    min_width = _new_analysis_scales(function_sampler).boundary
+    return FunctionAnalyser(RandomSubIntervalSampler(function_sampler, RngSeed(seed), min_width=min_width))
 
 
 def compute_function_score(

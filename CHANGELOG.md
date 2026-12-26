@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Change `FunctionProperty.NON_MONOTONIC` to how often the function reverses direction, and how far compared to its size
 - Change `FunctionProperty.NONLINEAR` to how far the function's movement is from that of a line, measured at many scales
 - Change `FunctionProperty.FLAT_INTERVALS` to how much of the function is constant, measured at many scales
+- Change `FunctionProperty.MANY_ZEROES` to how often the function has opposite signs at 2 places, so that a narrow cluster of roots no longer raises it
 
 ### Deprecated
 
