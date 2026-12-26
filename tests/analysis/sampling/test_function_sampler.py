@@ -165,23 +165,6 @@ def test_function_sampler_function_cache(test_fun_quad, x_before: list[float], x
 
 
 # ==================================================================================================
-#  FunctionSampler - Rounding errors
-# ==================================================================================================
-@pytest.mark.parametrize("scale", [1.0, -1.0, 2.0**900, 2.0**-900])
-def test_function_sampler_is_fx_indistinguishable_from_next(scale: float):
-    """The result says, for each 2 consecutive samples, whether rounding errors alone can cause their difference."""
-    # --- arrange ----------------------
-    sampler = FunctionSampler(lambda x: x, -2.0, 1.0, dx=1e-6, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100)
-    sampler.fx_values = scale * np.array([1.0, 1.0, 1.0 + 19 * EPS, 1.0 + 60 * EPS, 0.0, 0.0])
-
-    # --- act --------------------------
-    is_indistinguishable = sampler.is_fx_indistinguishable_from_next
-
-    # --- assert -----------------------
-    assert is_indistinguishable.tolist() == [True, True, False, False, True]
-
-
-# ==================================================================================================
 #  FunctionSampler - Roots
 # ==================================================================================================
 def f_roots_linear(x: float) -> float:

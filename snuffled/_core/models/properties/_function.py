@@ -70,11 +70,17 @@ class FunctionProperty(StrEnum):
         - A line with a little noise scores about 0.1. In parts over which the line moves about as much as the noise,
           the noise causes more deviation than the subtracted term removes.
         - The parts are the same as those of HIGH_DYNAMIC_RANGE, but none of them is left out.
-    - FLAT_INTERVALS: the share of the pairs of neighboring samples whose 2 values of f can't be told apart, because
-      they differ by no more than rounding errors.
-        - The distances between neighboring samples are spread evenly on a logarithmic scale from `dx` upward, so
-          distances of 1 to 10 times `dx` count as much as distances of 10 to 100 times `dx`.
-        - The score is 1 for a constant function, and almost 1 for a pure step.
+    - FLAT_INTERVALS: how much of f is constant. The score is the share of many random parts of the whole interval for
+      which the values of f at the 2 ends can't be told apart, because they differ by no more than rounding errors.
+        - The parts are the same as those of HIGH_DYNAMIC_RANGE.
+        - A part is left out if f has opposite signs at its 2 ends. Otherwise a pure step from a negative to a positive
+          value would score below 1, because f differs at the 2 ends of each part that contains the jump.
+        - The score is 0 if every part is left out.
+        - The score is 0 for a function that changes everywhere by more than rounding errors, and 1 for a constant
+          function and for a pure step from a negative to a positive value.
+        - The score is close to 1 if f changes only in a few percent of the interval, around a single sign change.
+        - Any other narrow change of f lowers the score, because f differs at the 2 ends of most parts that contain the
+          change. A staircase with many small steps can score below 0.5, although it is constant between its steps.
     """
 
     MANY_ZEROES = "function_many_zeroes"

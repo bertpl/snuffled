@@ -284,6 +284,40 @@ def test_random_sub_intervals_avg_relative_deviation_from_line_extreme_values(
     assert sub_intervals.avg_relative_deviation_from_line == pytest.approx(expected_avg_relative_deviation, rel=1e-12)
 
 
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("scale", [1.0, -1.0, 2.0**-900, 2.0**900])
+@pytest.mark.parametrize(
+    "fx_left, fx_right, expected_frac",
+    [
+        ([1.0], [1.0], 1.0),
+        ([0.0], [0.0], 1.0),
+        ([1.0], [2.0], 0.0),
+        ([0.0], [1.0], 0.0),  # an f of exactly 0 has no sign, so this sub-interval isn't left out
+        # rounding errors alone can cause the difference between 1 and 1 + 10 * EPS, but not between 1 and 1 + 40 * EPS
+        ([1.0], [1.0 + 10 * EPS], 1.0),
+        ([1.0], [1.0 + 40 * EPS], 0.0),
+        # a sub-interval with opposite signs at the ends is left out
+        ([1.0, 1.0, 1.0, -1.0], [1.0, 2.0, 3.0, 1.0], 1 / 3),
+        ([-1.0, 1.0], [1.0, -1.0], 0.0),
+    ],
+)
+def test_random_sub_intervals_frac_indistinguishable_ends_without_opposite_signs(
+    fx_left: list[float], fx_right: list[float], expected_frac: float, scale: float
+):
+    """The share of indistinguishable end values is as expected, also if f is negated or multiplied by a power of 2."""
+    # --- arrange ----------------------
+    n = len(fx_left)
+    sub_intervals = _new_sub_intervals(
+        x_left=[-1.0] * n,
+        x_right=[1.0] * n,
+        fx_left=[scale * fx for fx in fx_left],
+        fx_right=[scale * fx for fx in fx_right],
+    )
+
+    # --- act / assert -----------------
+    assert sub_intervals.frac_indistinguishable_ends_without_opposite_signs == pytest.approx(expected_frac, rel=1e-12)
+
+
 def test_random_sub_intervals_deviation_from_line_per_noise_reversal():
     """For random values of f, the deviation per reversal equals `RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL`."""
     # --- arrange ----------------------
