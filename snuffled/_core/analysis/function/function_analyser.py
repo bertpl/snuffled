@@ -62,21 +62,24 @@ class FunctionAnalyser(PropertyExtractor[SnuffledFunctionProperties]):
         return min(math.log(d_avg_f / d_avg_line) / math.log(d_avg_steepest_exp / d_avg_line), 1.0)
 
     def _extract_many_zeroes(self) -> float:
-        """Return where the share of opposite signs lies between that of 1 root and that of random signs.
+        """Return the share of sub-intervals with opposite signs at the ends, rescaled to a score from 0 to 1.
 
-        `RandomSubIntervals` defines these 3 shares. The score runs from 0 for the largest share that 1 root can give to
-        1 for random signs, and is limited to [0, 1].
+        The score is 0 for the largest share that a function with 1 root can give, and 1 for the share of random signs.
+        Shares outside that range are limited to 0 or 1. `RandomSubIntervals` defines all 3 shares.
         """
         sub_intervals = self._random_sub_interval_sampler.random_sub_intervals
-        frac_of_1_root = sub_intervals.max_frac_opposite_signs_at_ends_of_function_with_1_root
-        frac_of_random_signs = sub_intervals.FRAC_OPPOSITE_SIGNS_AT_ENDS_OF_RANDOM_SIGNS
+        max_frac_opposite_signs_with_1_root = sub_intervals.max_frac_opposite_signs_at_ends_of_function_with_1_root
+        frac_opposite_signs_of_random_signs = sub_intervals.FRAC_OPPOSITE_SIGNS_AT_ENDS_OF_RANDOM_SIGNS
 
-        # 1 root gives as many opposite signs as random signs if the whole interval is only about 200 times `dx` wide.
-        # The 2 can't be told apart then, so the score doesn't report many roots.
-        if frac_of_1_root >= frac_of_random_signs:
+        # If `dx` is coarse, every sub-interval covers a large part of the whole interval, so a function with 1 root can
+        # have opposite signs at the ends of as many sub-intervals as a function with random signs. Those 2 functions
+        # can't be told apart then, so the score doesn't report many roots.
+        if max_frac_opposite_signs_with_1_root >= frac_opposite_signs_of_random_signs:
             return 0.0
 
-        score = (sub_intervals.frac_opposite_signs_at_ends - frac_of_1_root) / (frac_of_random_signs - frac_of_1_root)
+        score = (sub_intervals.frac_opposite_signs_at_ends - max_frac_opposite_signs_with_1_root) / (
+            frac_opposite_signs_of_random_signs - max_frac_opposite_signs_with_1_root
+        )
         return min(max(score, 0.0), 1.0)
 
     def _extract_non_monotonic(self) -> float:

@@ -46,14 +46,14 @@ def f_cluster(x: float, *, n_function_roots: int, width: float) -> float:
 @pytest.mark.parametrize(
     "fun",
     [
-        # f has no root
+        # f never changes sign
         lambda x: 0.0,
         lambda x: 1 + x * x,
         # f has 1 root, at different places
         lambda x: x + 0.99,
         lambda x: x,
         lambda x: x - 0.3,
-        # f changes sign once, without passing through a normal root
+        # f has a jump or a pole, or is exactly 0 on a stretch
         lambda x: math.copysign(1.0, x - 0.1),
         lambda x: 1 / (x - 0.123456789),
         f_zero_on_stretch,
@@ -79,7 +79,7 @@ def test_function_analyser_many_zeroes_is_zero(fun: Callable[[float], float], dx
     ],
 )
 def test_function_analyser_many_zeroes_known_answers(fun: Callable[[float], float], expected_score: float):
-    """The score matches its known value for evenly spread roots and for random signs."""
+    """The score matches its known value for evenly spread roots, for random signs, and for an f of mostly 1 sign."""
     # --- act / assert -----------------
     assert _compute_score(fun) == pytest.approx(expected_score, abs=0.05)
 

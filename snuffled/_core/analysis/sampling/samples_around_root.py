@@ -48,10 +48,11 @@ class SamplesAroundRoot:
     ) -> list[float]:
         """Return log2(|f|) at each distance on 1 side of the root.
 
-        The side ends at `max_distance`, or halfway to the first sample with the wrong sign.
+        The side ends at `max_distance`, or earlier if a sample has the wrong sign: then it ends halfway to the first
+        such sample.
 
-        A side with only 1 sample counts as a side without samples, because 1 sample doesn't show how |f| grows with the
-        distance.
+        The result has 1 value per distance up to the end of the side. It is empty if the side has only 1 sample,
+        because 1 sample doesn't show how |f| grows with the distance.
 
         Args:
             root: The root at distance 0.

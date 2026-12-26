@@ -358,7 +358,7 @@ def test_random_sub_intervals_frac_opposite_signs_at_ends(
 def test_random_sub_intervals_max_frac_opposite_signs_at_ends_of_function_with_1_root(
     x_left: list[float], x_right: list[float], expected_max_frac: float
 ):
-    """The result is the largest number of sub-intervals that overlap in 1 point, divided by their number."""
+    """The result is the largest number of sub-intervals that overlap in 1 point, divided by the number of them all."""
     # --- arrange ----------------------
     ones = [1.0] * len(x_left)
     sub_intervals = _new_sub_intervals(x_left=x_left, x_right=x_right, fx_left=ones, fx_right=ones)
@@ -367,8 +367,8 @@ def test_random_sub_intervals_max_frac_opposite_signs_at_ends_of_function_with_1
     assert sub_intervals.max_frac_opposite_signs_at_ends_of_function_with_1_root == pytest.approx(expected_max_frac)
 
 
-def test_random_sub_intervals_max_frac_opposite_signs_at_ends_equals_that_of_best_line():
-    """The largest share over many lines with different roots equals the calculated maximum."""
+def test_random_sub_intervals_max_frac_opposite_signs_at_ends_equals_largest_of_many_lines():
+    """The largest `frac_opposite_signs_at_ends` over many lines with different roots equals the calculated maximum."""
     # --- arrange ----------------------
     n = 200
     rng = np.random.default_rng(42)
@@ -377,7 +377,7 @@ def test_random_sub_intervals_max_frac_opposite_signs_at_ends_equals_that_of_bes
 
     # --- act --------------------------
     max_frac = sub_intervals.max_frac_opposite_signs_at_ends_of_function_with_1_root
-    fracs_of_lines = [
+    fracs_opposite_signs_of_lines = [
         replace(
             sub_intervals, fx_left=sub_intervals.x_left - root, fx_right=sub_intervals.x_right - root
         ).frac_opposite_signs_at_ends
@@ -385,7 +385,7 @@ def test_random_sub_intervals_max_frac_opposite_signs_at_ends_equals_that_of_bes
     ]
 
     # --- assert -----------------------
-    assert max(fracs_of_lines) == max_frac
+    assert max(fracs_opposite_signs_of_lines) == max_frac
 
 
 def test_random_sub_intervals_deviation_from_line_per_noise_reversal():

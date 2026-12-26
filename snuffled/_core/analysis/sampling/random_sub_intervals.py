@@ -42,8 +42,9 @@ class RandomSubIntervals:
     where the values of f at the 2 ends differ by no more than rounding errors. The sub-intervals where f has opposite
     signs at the 2 ends are left out.
 
-    2 shares of all sub-intervals say how often f changes sign between 2 places:
-      - `frac_opposite_signs_at_ends` is the share where f has opposite signs at the 2 ends.
+    The signs of f are compared with those of a function with 1 root, by the share of all sub-intervals with opposite
+    signs at the 2 ends:
+      - `frac_opposite_signs_at_ends` is that share for f.
       - `max_frac_opposite_signs_at_ends_of_function_with_1_root` is the largest such share that a function with 1 root
         can have on the same sub-intervals.
 
@@ -73,7 +74,7 @@ class RandomSubIntervals:
     RELATIVE_DEVIATION_FROM_LINE_PER_NOISE_REVERSAL: ClassVar[float] = (1 / 2) * (1 / 3)
 
     # FRAC_OPPOSITE_SIGNS_AT_ENDS_OF_RANDOM_SIGNS is the `frac_opposite_signs_at_ends` of values whose signs are random:
-    # the sign at the right end is equally likely to be that at the left end or the opposite one.
+    # the signs at the 2 ends are equally likely to be the same or opposite.
     FRAC_OPPOSITE_SIGNS_AT_ENDS_OF_RANDOM_SIGNS: ClassVar[float] = 1 / 2
 
     # x_min and x_max are the ends of the whole interval
@@ -243,11 +244,10 @@ class RandomSubIntervals:
 
         Such a function has opposite signs at the ends of exactly those sub-intervals that contain its root. So the
         result is the largest number of sub-intervals that overlap in 1 point, divided by the number of sub-intervals.
-
-        On average over many random sub-intervals, a root in the middle of the whole interval gives the largest share.
-        On these sub-intervals, a root elsewhere can give a larger one, so the middle alone is not the maximum.
         """
-        # the number of overlapping sub-intervals only rises at a left end, so the maximum lies at 1 of the left ends
+        # On average over many random sub-intervals, a root in the middle of the whole interval gives the largest share.
+        # On the sub-intervals of this object, a root elsewhere can give a larger share, so all places are considered.
+        # The number of overlapping sub-intervals rises only at left ends, so it reaches its maximum at one of them.
         sorted_x_left, sorted_x_right = np.sort(self.x_left), np.sort(self.x_right)
         n_started = np.searchsorted(sorted_x_left, sorted_x_left, side="right")
         n_ended = np.searchsorted(sorted_x_right, sorted_x_left, side="left")

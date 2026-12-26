@@ -104,7 +104,7 @@ def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
 
 @pytest.mark.parametrize("seed", range(5))
 def test_samples_around_root_drops_side_that_starts_with_wrong_sign(seed: int):
-    """A side has no samples if the nearest one already has the wrong sign."""
+    """All samples of a side are dropped if the one nearest to the root has the wrong sign."""
     # --- arrange ----------------------
     # f is negative from dx to 4 * dx, so the first sample on the right side has the wrong sign
     function_sampler = _new_function_sampler(lambda x: -1.0 if _DX < x < 4 * _DX else x)
