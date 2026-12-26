@@ -25,8 +25,8 @@ def f_step_with_rounding_errors(x: float) -> float:
     return f_step(x) * (math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2)
 
 
-def f_constant_far_from_root(x: float, distance: float) -> float:
-    """Return a function that is a line up to `distance` away from its root at x = 0.1, and constant beyond that."""
+def f_constant_far_from_root(x: float, *, distance: float) -> float:
+    """Return a function that is a line within `distance` of its root at x = 0.1, and constant farther away."""
     return max(-distance, min(distance, x - 0.1))
 
 
@@ -50,7 +50,7 @@ def f_mostly_zero(x: float) -> float:
         (lambda x: 10 ** (15 * x), 0.0),  # the values at the 2 ends can be told apart, even where f is nearly 0
         (lambda x: math.sinh(80 * x), 0.0),  # most values are nearly 0 compared to the largest one
         (lambda x: 2e-309 * x, 0.0),  # all values are subnormal
-        # f is constant or a pure step through 0, also with rounding errors
+        # f is constant, or a pure step from a negative to a positive value; rounding errors don't change the score
         (lambda x: 0.0, 1.0),
         (lambda x: 3.0, 1.0),
         (lambda x: math.sin(1000 * x) ** 2 + math.cos(1000 * x) ** 2, 1.0),
@@ -59,8 +59,10 @@ def f_mostly_zero(x: float) -> float:
         (f_step_with_rounding_errors, 1.0),
     ],
 )
-def test_function_analyser_flat_intervals_extremes(fun: Callable[[float], float], expected_score: float, dx: float):
-    """The score is 0 for a function that changes everywhere, and 1 for a constant and for a pure step through 0."""
+def test_function_analyser_flat_intervals_is_zero_or_one(
+    fun: Callable[[float], float], expected_score: float, dx: float
+):
+    """The score is 0 if f changes everywhere, and 1 if f is constant or a pure step from below 0 to above 0."""
     # --- act / assert -----------------
     assert _compute_score(fun, dx=dx) == expected_score
 
@@ -72,6 +74,7 @@ def test_function_analyser_flat_intervals_extremes(fun: Callable[[float], float]
         (partial(f_constant_far_from_root, distance=0.1), 0.89),
         (partial(f_constant_far_from_root, distance=0.01), 0.99),
         (lambda x: math.exp(100 * (x - 0.1)) - 1, 0.37),
+        # constant between its jumps, but f differs at the 2 ends of most parts that contain a jump
         (lambda x: math.floor(100 * x) + 0.5, 0.48),
         (f_mostly_zero, 0.99),
     ],
@@ -89,7 +92,7 @@ def test_function_analyser_flat_intervals_rises_with_width_of_constant_part():
     """The score rises gradually from about 0 to about 1 as the constant part gets wider."""
 
     # --- arrange ----------------------
-    def f_constant_up_to(x: float, x0: float) -> float:
+    def f_constant_up_to(x: float, *, x0: float) -> float:
         """Return a function that is constant up to x0, and a line from there on."""
         return max(0.0, x - x0) - 0.5
 
@@ -104,11 +107,11 @@ def test_function_analyser_flat_intervals_rises_with_width_of_constant_part():
 
 
 def test_function_analyser_flat_intervals_falls_with_noise():
-    """The score falls gradually to 0 as noise makes ever more values distinguishable."""
+    """The score falls gradually to 0 as increasing noise makes more end values differ by more than rounding errors."""
 
     # --- arrange ----------------------
-    def f_noisy_exp(x: float, noise_size: float) -> float:
-        """Return an exponential that equals -1 up to rounding errors on a part of the interval, plus noise."""
+    def f_noisy_exp(x: float, *, noise_size: float) -> float:
+        """Return the sum of noise and an exponential that equals -1 up to rounding errors on a part of the interval."""
         return 10 ** (50 * (x - 0.1)) - 1.0 + noise_size * noise_from_float(x)
 
     # --- act --------------------------
@@ -124,7 +127,7 @@ def test_function_analyser_flat_intervals_falls_with_noise():
 # ==================================================================================================
 #  Invariances
 # ==================================================================================================
-# the factors are powers of 2, because multiplying by them adds no rounding errors to f(x)
+# negating f(x), or multiplying it by a power of 2, adds no rounding errors to f(x)
 @pytest.mark.parametrize("scale", [-1.0, 2.0**-900, 2.0**900])
 def test_function_analyser_flat_intervals_unchanged_by_scaling(scale: float):
     """The score is the same if f is negated, or multiplied by a power of 2."""

@@ -304,7 +304,7 @@ def test_random_sub_intervals_avg_relative_deviation_from_line_extreme_values(
 def test_random_sub_intervals_frac_indistinguishable_ends_without_opposite_signs(
     fx_left: list[float], fx_right: list[float], expected_frac: float, scale: float
 ):
-    """The share of equal end values matches its known value, also if f is negated or multiplied by a power of 2."""
+    """The share of indistinguishable end values is as expected, also if f is negated or multiplied by a power of 2."""
     # --- arrange ----------------------
     n = len(fx_left)
     sub_intervals = _new_sub_intervals(

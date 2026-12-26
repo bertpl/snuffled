@@ -72,13 +72,15 @@ class FunctionProperty(StrEnum):
         - The parts are the same as those of HIGH_DYNAMIC_RANGE, but none of them is left out.
     - FLAT_INTERVALS: how much of f is constant. The score is the share of many random parts of the whole interval for
       which the values of f at the 2 ends can't be told apart, because they differ by no more than rounding errors.
+        - The parts are the same as those of HIGH_DYNAMIC_RANGE.
+        - A part is left out if f has opposite signs at its 2 ends. Otherwise a pure step from a negative to a positive
+          value would score below 1, because f differs at the 2 ends of each part that contains the jump.
+        - The score is 0 if every part is left out.
         - The score is 0 for a function that changes everywhere by more than rounding errors, and 1 for a constant
           function and for a pure step from a negative to a positive value.
-        - The score is already close to 1 for a function that changes in only a few percent of the interval. The score
-          hardly rises further if f changes in an even smaller share of the interval.
-        - The parts are the same as those of HIGH_DYNAMIC_RANGE. A part is left out if f has opposite signs at its 2
-          ends. Otherwise a pure step from a negative to a positive value would score below 1, because f differs at the
-          2 ends of each part that contains the jump. The score is 0 if every part is left out.
+        - The score is close to 1 if f changes only in a few percent of the interval, around a single sign change.
+        - Any other narrow change of f lowers the score, because f differs at the 2 ends of most parts that contain the
+          change. A staircase with many small steps can score below 0.5, although it is constant between its steps.
     """
 
     MANY_ZEROES = "function_many_zeroes"
