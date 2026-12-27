@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Breaking:** Rename `RootProperty.DERIVATIVE_ZERO` to `RootProperty.FLAT` and `RootProperty.DERIVATIVE_INFINITE` to `RootProperty.STEEP`, and their values to `root_flat` and `root_steep`
-- Change `RootProperty.DISCONTINUOUS` to how much of the function's movement around a root happens within `dx`
+- Change `RootProperty.DISCONTINUOUS` to how much of the function's movement in the neighborhood of a root happens within `dx` of the root
 - Change every `RootProperty` score to describe the neighborhood of a root, which `FLAT` and `STEEP` also compare with the rest of the function
 - Change `FunctionProperty.NON_MONOTONIC` to how often the function reverses direction, and how far compared to its size
 - Change `FunctionProperty.NONLINEAR` to how far the function's movement is from that of a line, measured at many scales
