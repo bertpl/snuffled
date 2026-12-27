@@ -119,11 +119,12 @@ def test_root_properties_irregular(seed: int):
     assert all(props[prop] <= 0.25 for prop in RootProperty if prop != RootProperty.IRREGULAR)
 
 
+# dx can't exceed the average spacing of the samples across the interval, so a large dx needs few samples
 @pytest.mark.parametrize("dx, n_fun_samples", [(1e-2, 10), (1e-6, 1000), (1e-12, 1000)])
 def test_root_properties_irregular_rises_to_1(dx: float, n_fun_samples: int):
     """IRREGULAR keeps rising as the noise around the root gets stronger, and gets close to 1 at every dx."""
     # --- act --------------------------
-    # |f| differs from a line by up to a factor 2**amplitude
+    # |f| differs from a line by up to a factor 2**amplitude; at an amplitude of 900, f doesn't overflow or become 0
     scores = [
         np.mean(
             [
@@ -158,8 +159,8 @@ def test_root_properties_irregular_without_enough_halvings():
         n_fun_samples=100,
         n_roots=100,
     )
-    # an interval of 3 * dx gives a neighborhood of 0.8 halvings; the function sampler rejects such an interval, so the
-    # sampler gets a wider interval than the analysis scales
+    # an interval of 3 * dx gives a neighborhood of 0.8 halvings; `FunctionSampler` rejects such an interval, so it
+    # gets a wider interval than `AnalysisScales`
     analyser = RootsAnalyser(
         RandomSubIntervalSampler(function_sampler, RngSeed(0), min_width=dx),
         RngSeed(0),

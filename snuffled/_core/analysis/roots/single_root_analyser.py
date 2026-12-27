@@ -27,8 +27,9 @@ class SingleRootAnalyser:
     IRREGULAR and ASYMMETRIC are averages over the halvings in the neighborhood, and so is a part of FLAT and STEEP.
     These averages grow with the number of iterations that the property affects.
 
-    The average for IRREGULAR leaves out the halving closest to the root, because its irregularity can't be computed: no
-    sample lies between that halving and the root. If that halving counted as 0, no function could reach a score of 1.
+    The average for IRREGULAR leaves out the halving closest to the root. The irregularity compares a sample with the
+    samples in the 2 neighboring halvings, and no sample lies between that halving and the root. If that halving counted
+    as 0, no function could reach a score of 1.
 
     FLAT and STEEP follow from the exponent p, with which |f| grows as distance**p on 1 side of the root:
 
@@ -129,11 +130,12 @@ class SingleRootAnalyser:
             return 1.0 / (1.0 + np.exp2(-self._log2_abs_fx_ratio_dx_to_far))
 
     def _compute_irregular_per_halving(self) -> np.ndarray:
-        """Return d/(d+h) per pass, side and halving, where d is the difference in log2(|f|) from a straight line.
+        """Return d/(d+h) per pass, side and halving, where d is how far log2(|f|) lies from a straight line.
 
         The line connects the samples in the 2 neighboring halvings, and h is `_LOG2_DIFFERENCE_AT_HALF_IRREGULARITY`.
 
-        The irregularity is 0 at the first and last sample of a side, and where f is exactly 0 at 1 of the 3 samples.
+        The irregularity is 0 at the first and last sample of a side, and where f is exactly 0 at the sample or at
+        either of its 2 neighbors.
         """
         # the axis for the sides lets the distances, which are the same on both sides, broadcast to the shape of y
         x = self._samples_around_root.log2_distances_in_dx[:, np.newaxis]
@@ -243,12 +245,12 @@ class SingleRootAnalyser:
         Args:
             values: 1 value per pass, side and halving. An axis can be left out or have length 1 if the value is the
                 same for all its elements.
-            is_closest_halving_included: If False, the halving closest to the root is left out of the total weight too,
-                so it doesn't count as 0 in the average.
+            is_closest_halving_included: If False, the halving closest to the root counts neither in the weighted sum
+                nor in the total weight of the average.
 
         Returns:
             The average, or 0.0 if no halving is left because the neighborhood ends inside the halving closest to the
-            root. The neighborhood is that short only for a `dx` so coarse that `FunctionSampler` rejects it.
+            root.
         """
         is_start_in_interval = self._samples_around_root.is_start_in_interval
         values_per_halving = np.sum(values * is_start_in_interval, axis=-2) / np.sum(is_start_in_interval, axis=0)
@@ -261,6 +263,7 @@ class SingleRootAnalyser:
         else:
             weights[0] = 0.0
             total_weight = n_halvings_in_neighborhood - 1.0
+            # the neighborhood is this short only for a dx so coarse that `FunctionSampler` rejects it
             if total_weight <= 0.0:
                 return 0.0
         averages_per_pass = np.sum(weights * values_per_halving, axis=-1) / total_weight
