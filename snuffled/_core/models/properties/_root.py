@@ -14,18 +14,18 @@ class RootProperty(StrEnum):
     the score. The other scores describe only the neighborhood. An irregular root can score above 0 on FLAT and STEEP,
     although it is neither flat nor steep on average.
 
-    A score is 0 if the function doesn't show the property, and 1 for the strongest form of the property. Except for
-    DISCONTINUOUS, every doubling of the distance to the root within the neighborhood counts equally, so most of the
-    weight lies close to the root. Only IRREGULAR leaves out the doubling closest to the root, because it can't be
-    measured there.
+    A score is 0 if the function doesn't show the property, and 1 for the strongest form of the property.
+
+    Except for DISCONTINUOUS, every doubling of the distance to the root within the neighborhood counts equally, so most
+    of the weight lies close to the root. Only IRREGULAR leaves out the doubling closest to the root, because the
+    irregularity can't be measured there.
 
     If f has several roots, a score is the average over the analyzed roots. Without roots, every score is 0, and
     `Diagnostic.NO_ZEROS_DETECTED` flags this case. Only roots at which f changes sign are analyzed.
 
     - IRREGULAR: how irregularly |f| grows with the distance to the root, as for noise or for a pattern that repeats
-      at every scale.
-        - The score is about 0.5 if |f| at each distance is typically 2 times as large or as small as |f| at slightly
-          smaller and larger distances suggests. The score approaches 1 as that factor gets larger.
+      at every scale. The score is about 0.5 if |f| typically differs by a factor of 2 from the value expected from |f|
+      at slightly smaller and larger distances. The score approaches 1 as that factor gets larger.
     - FLAT: how flat f is at the root, in the neighborhood and compared with the rest of the function.
         - If |f| grows as distance**p, the score is 1 - 1/p for p > 1. A stretch of zeros scores as infinitely flat.
         - A function that looks like a line in the neighborhood scores above 0 if it is much steeper farther out.

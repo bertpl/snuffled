@@ -24,7 +24,7 @@ A solver that halves its interval spends 1 iteration on each scale, so most scor
 
 The distances to the root are split into **halvings**: halving `k` runs from `2**k * dx` to `2**(k+1) * dx`. Within the neighborhood, every score except `DISCONTINUOUS` is the average, over the halvings, of how strongly the function shows the property there.
 
-Every halving counts equally, except that `IRREGULAR` leaves out the one closest to the root. So **most of the weight of such an average lies close to the root**.
+Every halving counts equally, so **most of the weight of such an average lies close to the root**. The exception is `IRREGULAR`, which leaves out the halving closest to the root.
 
 On `[-1, 1]` with `dx = 1e-9`, the neighborhood ends at a distance of about `4.5e-5`, and holds about 15 of the 30 halvings between `dx` and the interval edge.
 
@@ -126,7 +126,9 @@ If `|f|` is 0 at both distances, `r` is 0, so that a stretch of zeros is not a s
 
 **`IRREGULAR`** compares each sample with the 2 samples next to it on the same side.
 
-On a plot of `log2(|f|)` against `log2(distance)`, the irregularity of a halving follows from `d`, the vertical distance between its sample and the straight line through those 2 neighbors. The irregularity is `d / (d + 1)`, so it is 0.5 where `|f|` is 2 times as large or as small as the line says, and approaches 1 for larger factors.
+On a plot of `log2(|f|)` against `log2(distance)`, the irregularity of a halving follows from `d`, the vertical distance between its sample and the straight line through those 2 neighbors.
+
+The irregularity is `d / (d + 1)`, so it is 0.5 where `|f|` differs by a factor of 2 from its value on the line, and approaches 1 as that factor grows.
 
 A power of the distance is a straight line on that plot, so its irregularity is 0.
 
@@ -143,7 +145,7 @@ The score of 1 root averages the values:
 - **Over the sides:** in each halving, only the sides on which that halving starts inside the interval count. So if a root lies close to an interval edge, the side toward the farther edge counts for more. The asymmetry needs both sides, so it is 0 beyond the nearer edge.
 - **Over the halvings:** the average covers the halvings in the neighborhood of the root.
   - `DISCONTINUOUS` has only 1 value per side, which counts in each of these halvings.
-  - `IRREGULAR` leaves out the halving closest to the root, because no sample lies between that halving and the root to compare with. If that halving counted as 0, no function could reach a score of 1.
+  - `IRREGULAR` leaves out the halving closest to the root, because the comparison needs a sample closer to the root, and that halving has none. If that halving counted as 0, no function could reach a score of 1.
   - The boundary usually lies inside a halving. The weight of that halving is the fraction of it that lies inside the neighborhood.
   - On a side that ends before the interval edge, the flatness, steepness and irregularity beyond the end of that side count as 0, because the points there lie closer to another root.
 - **Over the passes:** the average covers all passes around that root.

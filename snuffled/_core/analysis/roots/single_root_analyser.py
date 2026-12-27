@@ -9,8 +9,9 @@ from snuffled._core.utils.constants import LOG2_OF_ZERO
 # At this difference in log2(|f|) between the 2 sides of a root, the asymmetry is half of its maximum.
 _LOG2_DIFFERENCE_AT_HALF_ASYMMETRY = 8.0
 
-# At this distance of log2(|f|) to the straight line through its 2 neighbors, the irregularity is half of its maximum.
-_LOG2_DISTANCE_AT_HALF_IRREGULARITY = 1.0
+# At this difference between log2(|f|) at a sample and the straight line through the 2 neighboring samples, the
+# irregularity is half of its maximum.
+_LOG2_DIFFERENCE_AT_HALF_IRREGULARITY = 1.0
 
 
 class SingleRootAnalyser:
@@ -92,7 +93,9 @@ class SingleRootAnalyser:
         }
         return SnuffledRootProperties(
             [
-                self._average_over_neighborhood(values[prop], includes_closest_halving=(prop != RootProperty.IRREGULAR))
+                self._average_over_neighborhood(
+                    values[prop], is_closest_halving_included=(prop != RootProperty.IRREGULAR)
+                )
                 for prop in RootProperty
             ]
         )
@@ -126,9 +129,9 @@ class SingleRootAnalyser:
             return 1.0 / (1.0 + np.exp2(-self._log2_abs_fx_ratio_dx_to_far))
 
     def _compute_irregular_per_halving(self) -> np.ndarray:
-        """Return d/(d+h) per pass, side and halving, where d is the distance of log2(|f|) to a straight line.
+        """Return d/(d+h) per pass, side and halving, where d is the difference in log2(|f|) from a straight line.
 
-        The line connects the samples in the 2 neighboring halvings, and h is `_LOG2_DISTANCE_AT_HALF_IRREGULARITY`.
+        The line connects the samples in the 2 neighboring halvings, and h is `_LOG2_DIFFERENCE_AT_HALF_IRREGULARITY`.
 
         The irregularity is 0 at the first and last sample of a side, and where f is exactly 0 at 1 of the 3 samples.
         """
@@ -136,15 +139,15 @@ class SingleRootAnalyser:
         x = self._samples_around_root.log2_distances_in_dx[:, np.newaxis]
         y = self._samples_around_root.log2_abs_fx
         is_sampled = self._samples_around_root.is_sampled
-        distance_to_line = np.zeros_like(y)
+        difference_from_line = np.zeros_like(y)
         if y.shape[-1] >= 3:
             farther_weight = (x[..., 1:-1] - x[..., :-2]) / (x[..., 2:] - x[..., :-2])
             y_on_line = (1.0 - farther_weight) * y[..., :-2] + farther_weight * y[..., 2:]
             y_lowest = np.minimum(np.minimum(y[..., :-2], y[..., 1:-1]), y[..., 2:])
             # a side is sampled up to its end without gaps, so a sampled farther neighbor implies the other 2 samples
             is_usable = is_sampled[..., 2:] & (y_lowest > LOG2_OF_ZERO)
-            distance_to_line[..., 1:-1] = np.where(is_usable, np.abs(y[..., 1:-1] - y_on_line), 0.0)
-        return distance_to_line / (distance_to_line + _LOG2_DISTANCE_AT_HALF_IRREGULARITY)
+            difference_from_line[..., 1:-1] = np.where(is_usable, np.abs(y[..., 1:-1] - y_on_line), 0.0)
+        return difference_from_line / (difference_from_line + _LOG2_DIFFERENCE_AT_HALF_IRREGULARITY)
 
     def _compute_asymmetric_per_halving(self) -> np.ndarray:
         """Return d/(d+h) per pass and halving, where d is the difference in log2(|f|) between the sides.
@@ -231,7 +234,7 @@ class SingleRootAnalyser:
             log2_abs_fx_at_distance_dx - self._samples_around_root.log2_abs_fx_at_far_sample,
         )
 
-    def _average_over_neighborhood(self, values: np.ndarray, *, includes_closest_halving: bool) -> float:
+    def _average_over_neighborhood(self, values: np.ndarray, *, is_closest_halving_included: bool) -> float:
         """Return the average over the halvings in the neighborhood of the root, and over the passes.
 
         At each halving, the values are averaged over the sides that lie inside the interval there. So if the root lies
@@ -240,11 +243,12 @@ class SingleRootAnalyser:
         Args:
             values: 1 value per pass, side and halving. An axis can be left out or have length 1 if the value is the
                 same for all its elements.
-            includes_closest_halving: Whether the halving closest to the root counts in the average.
+            is_closest_halving_included: If False, the halving closest to the root is left out of the total weight too,
+                so it doesn't count as 0 in the average.
 
         Returns:
             The average, or 0.0 if no halving is left because the neighborhood ends inside the halving closest to the
-            root. `FunctionSampler` rejects a `dx` that is coarse enough for that.
+            root. The neighborhood is that short only for a `dx` so coarse that `FunctionSampler` rejects it.
         """
         is_start_in_interval = self._samples_around_root.is_start_in_interval
         values_per_halving = np.sum(values * is_start_in_interval, axis=-2) / np.sum(is_start_in_interval, axis=0)
@@ -252,7 +256,7 @@ class SingleRootAnalyser:
         # the neighborhood ends inside a halving, whose weight is the fraction of it that lies inside the neighborhood
         n_halvings_in_neighborhood = self._analysis_scales.n_halvings_below_boundary
         weights = np.clip(n_halvings_in_neighborhood - np.arange(values_per_halving.shape[-1]), 0.0, 1.0)
-        if includes_closest_halving:
+        if is_closest_halving_included:
             total_weight = n_halvings_in_neighborhood
         else:
             weights[0] = 0.0

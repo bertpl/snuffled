@@ -159,7 +159,7 @@ def test_root_properties_irregular_without_enough_halvings():
         n_roots=100,
     )
     # an interval of 3 * dx gives a neighborhood of 0.8 halvings; the function sampler rejects such an interval, so the
-    # scales are set apart from it
+    # sampler gets a wider interval than the analysis scales
     analyser = RootsAnalyser(
         RandomSubIntervalSampler(function_sampler, RngSeed(0), min_width=dx),
         RngSeed(0),
