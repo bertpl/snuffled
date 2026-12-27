@@ -8,7 +8,7 @@ from snuffled._core.utils.rng_seed import RngSeed
 from .diagnostic import DiagnosticAnalyser
 from .function import FunctionAnalyser
 from .roots import RootsAnalyser
-from .sampling import FunctionSampler, RandomSubIntervalSampler, RootSurroundingsSampler
+from .sampling import FunctionSampler, RandomSubIntervalSampler
 
 
 class Snuffler:
@@ -57,13 +57,13 @@ class Snuffler:
         function_sampler = FunctionSampler(fun, x_min, x_max, dx, rng_seed, n_fun_samples, n_roots)
         self.function_sampler = function_sampler
         analysis_scales = AnalysisScales(dx=dx, whole_interval_width=x_max - x_min)
-        # the random sub-intervals are at least `AnalysisScales.boundary` wide, because the root scores describe the
-        # function at smaller distances
+        # the function is sampled around the roots up to `AnalysisScales.boundary`, and the random sub-intervals are at
+        # least that wide, so that together they cover all scales
         random_sub_interval_sampler = RandomSubIntervalSampler(
             function_sampler, rng_seed, min_width=analysis_scales.boundary
         )
         self._function_analyser = FunctionAnalyser(random_sub_interval_sampler)
-        self._roots_analyser = RootsAnalyser(RootSurroundingsSampler(function_sampler, rng_seed), analysis_scales)
+        self._roots_analyser = RootsAnalyser(random_sub_interval_sampler, rng_seed, analysis_scales)
         self._diagnostics_analyser = DiagnosticAnalyser(function_sampler)
 
     # --------------------------------------------------------------------------

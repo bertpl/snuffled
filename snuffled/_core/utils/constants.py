@@ -12,6 +12,10 @@ SMALLEST_NORMAL_FLOAT = sys.float_info.min
 
 LARGEST_FLOAT = sys.float_info.max  # just below 2**1024 for float64
 
+# LOG2_OF_ZERO stands for log2(0). It lies below the log2 of the smallest positive float, -1074, and is finite, so that
+# differences between 2 logarithms are finite too.
+LOG2_OF_ZERO = -1100.0
+
 # ==================================================================================================
 #  Sample counts
 # ==================================================================================================

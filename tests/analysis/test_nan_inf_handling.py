@@ -109,7 +109,7 @@ def test_extract_all_pole_has_finite_properties():
 
     # --- assert -----------------------
     assert np.all(np.isfinite(props.as_array()))
-    assert props[RootProperty.DISCONTINUOUS] == pytest.approx(2 / 3, abs=0.01)
+    assert props[RootProperty.DISCONTINUOUS] == pytest.approx(1.0, abs=0.01)
 
 
 # ==================================================================================================

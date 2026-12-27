@@ -427,3 +427,65 @@ def test_random_sub_intervals_avg_relative_deviation_from_line_of_steepest_exp()
     assert sub_intervals.avg_relative_deviation_from_line_of_steepest_exp == pytest.approx(
         sub_intervals_of_exponential.avg_relative_deviation_from_line, rel=1e-9
     )
+
+
+# ==================================================================================================
+#  Median point
+# ==================================================================================================
+@pytest.mark.parametrize("side, expected_exponent", [(-1, 1.0), (1, 3.0)])
+@pytest.mark.parametrize("x", [-0.6, 0.0, 0.25])
+def test_random_sub_intervals_compute_median_point(side: int, expected_exponent: float, x: float):
+    """The medians on 1 side of a root lie on the power with which f grows there, wherever the root lies."""
+
+    # --- arrange ----------------------
+    def fun(x_ends: np.ndarray) -> np.ndarray:
+        """Return a function that is a line to the left of its root at x, and a cubic to the right of that root."""
+        return np.where(x_ends < x, x_ends - x, (x_ends - x) ** 3)
+
+    rng = np.random.default_rng(0)
+    x_left, x_inner, x_right = np.sort(rng.uniform(-1.0, 1.0, size=(3, 100)), axis=0)
+    sub_intervals = RandomSubIntervals(
+        x_min=-1.0,
+        x_max=1.0,
+        x_left=x_left,
+        x_right=x_right,
+        x_inner=x_inner,
+        fx_left=fun(x_left),
+        fx_right=fun(x_right),
+        fx_inner=fun(x_inner),
+    )
+
+    # --- act --------------------------
+    median_point = sub_intervals.compute_median_point(x, side=side, min_distance=1e-3)
+
+    # --- assert -----------------------
+    distances = side * (np.concatenate([x_left, x_right]) - x)
+    assert median_point.log2_distance == pytest.approx(np.median(np.log2(distances[distances > 1e-3])))
+    assert median_point.log2_abs_fx == pytest.approx(expected_exponent * median_point.log2_distance)
+
+
+def test_random_sub_intervals_compute_median_point_ignores_other_points():
+    """The ends of sub-intervals on the other side or within `min_distance` don't change the median point."""
+    # --- arrange ----------------------
+    sub_intervals = _new_sub_intervals(x_left=[-0.5], x_right=[0.5], fx_left=[7.0], fx_right=[2.0])
+    sub_intervals_with_more_ends = _new_sub_intervals(
+        x_left=[-0.5, -0.9, 0.01], x_right=[0.5, -0.8, 0.1], fx_left=[7.0, 1.0, 5.0], fx_right=[2.0, 3.0, 6.0]
+    )
+
+    # --- act --------------------------
+    median_point = sub_intervals.compute_median_point(0.0, side=1, min_distance=0.1)
+    median_point_with_more_ends = sub_intervals_with_more_ends.compute_median_point(0.0, side=1, min_distance=0.1)
+
+    # --- assert -----------------------
+    assert median_point == median_point_with_more_ends
+    assert (median_point.log2_distance, median_point.log2_abs_fx) == (-1.0, 1.0)
+
+
+def test_random_sub_intervals_compute_median_point_without_ends():
+    """The median point is None if no end lies beyond the smallest distance on that side."""
+    # --- arrange ----------------------
+    sub_intervals = _new_sub_intervals(x_left=[-0.5], x_right=[0.5], fx_left=[1.0], fx_right=[1.0])
+
+    # --- act / assert -----------------
+    assert sub_intervals.compute_median_point(0.5, side=1, min_distance=1e-3) is None
+    assert sub_intervals.compute_median_point(0.0, side=-1, min_distance=0.6) is None

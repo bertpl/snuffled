@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from snuffled._core.analysis.function import FunctionAnalyser
 from snuffled._core.analysis.roots import RootsAnalyser
-from snuffled._core.analysis.sampling import FunctionSampler, RandomSubIntervalSampler, RootSurroundingsSampler
+from snuffled._core.analysis.sampling import FunctionSampler, RandomSubIntervalSampler
 from snuffled._core.models import AnalysisScales, FunctionProperty
 from snuffled._core.utils.rng_seed import RngSeed
 
@@ -25,9 +25,11 @@ def compute_function_score(
 
 def new_roots_analyser(function_sampler: FunctionSampler, *, seed: int = 42) -> RootsAnalyser:
     """Return a `RootsAnalyser` that samples around the roots at places that follow from `seed`."""
-    return RootsAnalyser(
-        RootSurroundingsSampler(function_sampler, RngSeed(seed)), _new_analysis_scales(function_sampler)
+    analysis_scales = _new_analysis_scales(function_sampler)
+    random_sub_interval_sampler = RandomSubIntervalSampler(
+        function_sampler, RngSeed(seed), min_width=analysis_scales.boundary
     )
+    return RootsAnalyser(random_sub_interval_sampler, RngSeed(seed), analysis_scales)
 
 
 def _new_analysis_scales(function_sampler: FunctionSampler) -> AnalysisScales:

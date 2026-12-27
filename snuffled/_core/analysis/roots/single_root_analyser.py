@@ -2,160 +2,277 @@ from functools import cached_property
 
 import numpy as np
 
-from snuffled._core.analysis.sampling import SamplesAroundRoot
+from snuffled._core.analysis.sampling import RandomSubIntervals, SamplesAroundRoot
 from snuffled._core.models import AnalysisScales, RootProperty, SnuffledRootProperties
+from snuffled._core.utils.constants import LOG2_OF_ZERO
 
-# Near a root, |f| grows as distance**p. The exponent p decides how far the root counts as a step or pole:
-# - up to _MAX_STEP_EXPONENT, it counts fully as a step or pole;
-# - from _MIN_STEEP_EXPONENT up, it does not count as a step or pole at all;
-# - in between, it counts partly as a step and partly as a very steep root, because the 2 can hardly be told apart.
-_MAX_STEP_EXPONENT = 0.005
-_MIN_STEEP_EXPONENT = 0.03
-
-# At this difference in log2(|f|) between the 2 sides of a root, the asymmetry counts for half of its maximum.
-_LOG2_DIFFERENCE_AT_HALF_STRENGTH = 8.0
+# At this difference in log2(|f|) between the 2 sides of a root, the asymmetry is half of its maximum.
+_LOG2_DIFFERENCE_AT_HALF_ASYMMETRY = 8.0
 
 
 class SingleRootAnalyser:
-    """`SingleRootAnalyser` computes each `RootProperty` of 1 root from the samples around it.
+    """`SingleRootAnalyser` computes a value for each `RootProperty` of 1 root.
 
-    The strength of a property, from 0 to 1, says how strongly f shows that property within 1 halving, which is a range
-    of distances to the root whose far end is twice its near end.
+    A halving is a range of distances to the root whose far end is twice its near end. The neighborhood of the root
+    runs from a distance of `dx` to a distance of `AnalysisScales.boundary`.
 
-    A score is the average strength over the halvings in the neighborhood of the root, which runs from a distance of
-    `dx` to a distance of `AnalysisScales.boundary`.
+    A solver that halves its interval in every iteration passes through each halving in the neighborhood once.
 
-    A solver that halves its interval in every iteration passes through each halving in the neighborhood once, so the
-    score grows with the number of iterations that the property affects.
+    The function is sampled around the root in 1 or more passes, which differ only in the random places of the samples.
 
-    Every strength except that of the asymmetry is computed separately for each side of the root.
+    IRREGULAR and ASYMMETRIC are averages over the halvings in the neighborhood, and so is a part of FLAT and STEEP.
+    These averages grow with the number of iterations that the property affects.
 
-    The strengths of DERIVATIVE_ZERO, DERIVATIVE_INFINITE and DISCONTINUOUS follow from the exponent p of a halving,
-    which is the local slope of log2(|f|) against log2(distance), so that |f| grows as distance**p there:
+    FLAT and STEEP follow from the exponent p, with which |f| grows as distance**p on 1 side of the root:
 
     - p > 1 for a flat root;
     - p = 1 for a line;
     - 0 < p < 1 for a steep root;
     - p = 0 for a step;
     - p < 0 for a pole.
+
+    The flatness is 1 - 1/p for p > 1, and the steepness is 1 - p for p < 1, limited to 1. FLAT and STEEP each average
+    2 parts per side of the root:
+
+    - The local part, `flat_locally` or `steep_locally`, is computed from the p of each halving in the neighborhood.
+    - The global part, `flat_globally` or `steep_globally`, is computed from a single p, which says how |f| grows from
+      the neighborhood to the rest of the interval on that side. The global part shows a root that is flat or steep
+      compared with the rest of f, even if f looks like a line everywhere in the neighborhood.
+
+    DISCONTINUOUS follows from the ratio of |f| at the distance `dx` to |f| at the end of the neighborhood, which says
+    how much of the movement of f happens within `dx`. The same ratio lowers STEEP, so that a step doesn't count as a
+    steep root.
+
+    IRREGULAR follows from how far log2(|f|) lies from a straight line against log2(distance), and ASYMMETRIC from the
+    difference in log2(|f|) between the 2 sides.
     """
 
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, samples_around_root: SamplesAroundRoot, analysis_scales: AnalysisScales) -> None:
-        """Set up the analysis of 1 root from the samples around it; `analysis_scales` sets the neighborhood's size."""
+    def __init__(
+        self,
+        samples_around_root: SamplesAroundRoot,
+        random_sub_intervals: RandomSubIntervals,
+        analysis_scales: AnalysisScales,
+    ) -> None:
+        """Set up the analysis of 1 root.
+
+        Args:
+            samples_around_root: The samples around the root. Their far distance, at which each side has 1 sample unless
+                the side ends earlier, must be `AnalysisScales.boundary`.
+            random_sub_intervals: The samples that describe the rest of the interval.
+            analysis_scales: Sets the size of the neighborhood of the root.
+        """
         self._samples_around_root = samples_around_root
+        self._random_sub_intervals = random_sub_intervals
         self._analysis_scales = analysis_scales
 
     # --------------------------------------------------------------------------
     #  Main API
     # --------------------------------------------------------------------------
     def extract_all(self) -> SnuffledRootProperties:
-        """Return the score of the root for each `RootProperty`.
+        """Return the value of the root for each `RootProperty`, averaged over the passes, halvings and sides.
 
-        Each property first gets a strength per halving. Where a halving is irregular, the strengths that follow from
-        its exponent are lowered. The score is the average strength over the halvings in the neighborhood of the root.
+        The value for DISCONTINUOUS doesn't include the correction for irregular roots, which `RootsAnalyser` applies
+        to the average over all roots.
         """
-        # the exponent of an irregular halving is unreliable, so the strengths that follow from it are lowered
-        irregular_strength = self._irregular_strength_per_halving()
-        regular_weight = 1.0 - irregular_strength
-
-        strengths = {
-            RootProperty.IRREGULAR: irregular_strength,
-            RootProperty.DERIVATIVE_ZERO: regular_weight * self._derivative_zero_strength_per_halving(),
-            RootProperty.DERIVATIVE_INFINITE: regular_weight * self._derivative_infinite_strength_per_halving(),
-            RootProperty.DISCONTINUOUS: regular_weight * self._discontinuous_strength_per_halving(),
-            RootProperty.ASYMMETRIC: self._asymmetric_strength_per_halving(),
+        values = {
+            RootProperty.IRREGULAR: self._compute_irregular_per_halving(),
+            RootProperty.FLAT: self._compute_flat_per_halving(),
+            RootProperty.STEEP: self._compute_steep_per_halving(),
+            RootProperty.DISCONTINUOUS: self._compute_discontinuous_per_side()[:, np.newaxis],
+            RootProperty.ASYMMETRIC: self._compute_asymmetric_per_halving()[:, np.newaxis],
         }
-        return SnuffledRootProperties([self._average_over_neighborhood(strengths[prop]) for prop in RootProperty])
+        return SnuffledRootProperties([self._average_over_neighborhood(values[prop]) for prop in RootProperty])
 
     # --------------------------------------------------------------------------
-    #  Strengths
+    #  Values per side or per halving
     # --------------------------------------------------------------------------
-    def _derivative_zero_strength_per_halving(self) -> np.ndarray:
-        """Return 1 - 1/p per side, which is 0 for a line and approaches 1 as the root gets flatter."""
-        return 1.0 - 1.0 / np.maximum(self._exponents, 1.0)
+    def _compute_flat_per_halving(self) -> np.ndarray:
+        """Return the average of the local and the global flatness, per pass, side and halving."""
+        flat_locally = self._compute_flatness(self._local_exponents)
+        flat_globally = self._compute_flatness(self._global_exponents)
+        return self._average_with_global_part(flat_locally, flat_globally)
 
-    def _derivative_infinite_strength_per_halving(self) -> np.ndarray:
-        """Return 1 - p per side for a steep root, multiplied by the degree to which p doesn't count as a step."""
-        return (1.0 - self._discontinuity_weights) * np.clip(1.0 - self._exponents, 0.0, 1.0)
+    def _compute_steep_per_halving(self) -> np.ndarray:
+        """Return the average of the local and the global steepness, lowered for a step, per pass, side and halving."""
+        steep_locally = self._compute_steepness(self._local_exponents)
+        steep_globally = self._compute_steepness(self._global_exponents)
+        # the ratio is limited to 1, because the ratio of a pole is above 1 and would make the factor below negative
+        limited_abs_fx_ratio_dx_to_far = np.exp2(np.minimum(self._log2_abs_fx_ratio_dx_to_far, 0.0))
+        return self._average_with_global_part(steep_locally, steep_globally) * (
+            1.0 - limited_abs_fx_ratio_dx_to_far[:, np.newaxis]
+        )
 
-    def _discontinuous_strength_per_halving(self) -> np.ndarray:
-        """Return 1 - 1/(2-p) per side, multiplied by the degree to which p counts as a step or pole.
+    def _compute_discontinuous_per_side(self) -> np.ndarray:
+        """Return r / (1 + r) per side, where r is |f| at the distance dx divided by |f| at the far distance.
 
-        The result is 0.5 for a step and approaches 1 as a pole gets stronger.
+        The result is close to 0 for a line, 0.5 for a step, and approaches 1 for a strong pole.
         """
-        return self._discontinuity_weights * (1.0 - 1.0 / (2.0 - np.minimum(self._exponents, 1.0)))
+        # 1 / (1 + 1/r) is the same value, but stays finite if r is infinite; the overflow of a very large 1/r gives 0
+        with np.errstate(over="ignore"):
+            return 1.0 / (1.0 + np.exp2(-self._log2_abs_fx_ratio_dx_to_far))
 
-    def _irregular_strength_per_halving(self) -> np.ndarray:
-        """Return how far each log2(|f|) lies from the line through its 2 neighbors, per side and limited to 1.
+    def _compute_irregular_per_halving(self) -> np.ndarray:
+        """Return how far each log2(|f|) lies from the line through its 2 neighbors, limited to 1.
 
-        The strength is 0 at the first and last sample of a side, and where f is exactly 0 at 1 of the 3 samples.
+        The irregularity, per pass, side and halving, is 0 at the first and last sample of a side, and where f is
+        exactly 0 at 1 of the 3 samples.
         """
-        x, y = self._samples_around_root.log2_distances_in_dx, self._samples_around_root.log2_abs_fx
+        # the axis for the sides lets the distances, which are the same on both sides, broadcast to the shape of y
+        x = self._samples_around_root.log2_distances_in_dx[:, np.newaxis]
+        y = self._samples_around_root.log2_abs_fx
         is_sampled = self._samples_around_root.is_sampled
-        strength = np.zeros_like(y)
-        if y.shape[1] >= 3:
-            farther_weight = (x[1:-1] - x[:-2]) / (x[2:] - x[:-2])
-            y_on_line = (1.0 - farther_weight) * y[:, :-2] + farther_weight * y[:, 2:]
-            y_lowest = np.minimum(np.minimum(y[:, :-2], y[:, 1:-1]), y[:, 2:])
+        irregularity = np.zeros_like(y)
+        if y.shape[-1] >= 3:
+            farther_weight = (x[..., 1:-1] - x[..., :-2]) / (x[..., 2:] - x[..., :-2])
+            y_on_line = (1.0 - farther_weight) * y[..., :-2] + farther_weight * y[..., 2:]
+            y_lowest = np.minimum(np.minimum(y[..., :-2], y[..., 1:-1]), y[..., 2:])
             # a side is sampled up to its end without gaps, so a sampled farther neighbor implies the other 2 samples
-            is_usable = is_sampled[:, 2:] & (y_lowest > SamplesAroundRoot.LOG2_OF_ZERO)
-            strength[:, 1:-1] = np.where(is_usable, np.minimum(np.abs(y[:, 1:-1] - y_on_line), 1.0), 0.0)
-        return strength
+            is_usable = is_sampled[..., 2:] & (y_lowest > LOG2_OF_ZERO)
+            irregularity[..., 1:-1] = np.where(is_usable, np.minimum(np.abs(y[..., 1:-1] - y_on_line), 1.0), 0.0)
+        return irregularity
 
-    def _asymmetric_strength_per_halving(self) -> np.ndarray:
-        """Return d/(d+h), where d is the difference in log2(|f|) between the sides.
+    def _compute_asymmetric_per_halving(self) -> np.ndarray:
+        """Return d/(d+h) per pass and halving, where d is the difference in log2(|f|) between the sides.
 
-        h is `_LOG2_DIFFERENCE_AT_HALF_STRENGTH`. The strength is 0 unless both sides have a sample.
+        h is `_LOG2_DIFFERENCE_AT_HALF_ASYMMETRY`. The asymmetry is 0 unless both sides have a sample.
         """
-        left, right = self._samples_around_root.log2_abs_fx
-        has_both_samples = np.all(self._samples_around_root.is_sampled, axis=0)
+        left, right = np.moveaxis(self._samples_around_root.log2_abs_fx, 1, 0)
+        has_both_samples = np.all(self._samples_around_root.is_sampled, axis=1)
         difference = np.where(has_both_samples, np.abs(left - right), 0.0)
-        return difference / (difference + _LOG2_DIFFERENCE_AT_HALF_STRENGTH)
+        return difference / (difference + _LOG2_DIFFERENCE_AT_HALF_ASYMMETRY)
 
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
     @cached_property
-    def _exponents(self) -> np.ndarray:
-        """Return the exponent p of each halving, per side; it is 1, like for a line, where there is no sample.
+    def _local_exponents(self) -> np.ndarray:
+        """Return the exponent p of each halving, per pass and side; a halving without a sample gets 1, as for a line.
 
         The exponent is the slope between the samples of the 2 neighboring halvings. The first and last sample of a side
         have only 1 neighbor, so the sample itself takes the place of the missing one.
-
-        The exponent is inf where f is exactly 0 at the sample nearer to the root, so that a stretch of zeros counts as
-        infinitely flat.
         """
-        x, y = self._samples_around_root.log2_distances_in_dx, self._samples_around_root.log2_abs_fx
+        y = self._samples_around_root.log2_abs_fx
+        x = np.broadcast_to(self._samples_around_root.log2_distances_in_dx[:, np.newaxis], y.shape)
+        is_sampled = self._samples_around_root.is_sampled
+
+        i_halving = np.arange(y.shape[-1])
+        i_nearer = np.maximum(i_halving - 1, 0)
+        i_farther = np.minimum(i_halving + 1, y.shape[-1] - 1)
+        has_farther = is_sampled[..., i_farther]
+        x_farther = np.where(has_farther, x[..., i_farther], x)
+        y_farther = np.where(has_farther, y[..., i_farther], y)
+
         exponents = np.ones_like(y)
-        for row, n_samples in enumerate(np.sum(self._samples_around_root.is_sampled, axis=1)):
-            if n_samples > 0:
-                nearer = np.maximum(np.arange(n_samples) - 1, 0)
-                farther = np.minimum(np.arange(n_samples) + 1, n_samples - 1)
-                slopes = (y[row, farther] - y[row, nearer]) / (x[farther] - x[nearer])
-                is_zero_at_nearer = y[row, nearer] == SamplesAroundRoot.LOG2_OF_ZERO
-                exponents[row, :n_samples] = np.where(is_zero_at_nearer, np.inf, slopes)
+        exponents[is_sampled] = self._compute_exponent(
+            log2_distance_nearer=x[..., i_nearer][is_sampled],
+            log2_abs_fx_nearer=y[..., i_nearer][is_sampled],
+            log2_distance_farther=x_farther[is_sampled],
+            log2_abs_fx_farther=y_farther[is_sampled],
+        )
         return exponents
 
     @cached_property
-    def _discontinuity_weights(self) -> np.ndarray:
-        """Return the degree, from 0 to 1, to which each exponent counts as a step or pole, per side."""
-        return np.clip((_MIN_STEEP_EXPONENT - self._exponents) / (_MIN_STEEP_EXPONENT - _MAX_STEP_EXPONENT), 0.0, 1.0)
+    def _global_exponents(self) -> np.ndarray:
+        """Return the exponent p between the neighborhood and the rest of the interval, per side.
 
-    def _average_over_neighborhood(self, strength: np.ndarray) -> float:
-        """Return the average strength over the halvings in the neighborhood of the root.
+        The exponent is the slope between 2 points:
 
-        At each halving, the strength is averaged over the sides that lie inside the interval there. A halving without
-        a sample, such as one beyond a neighboring root, counts as 0.
+        - The near point has the median distance and the median |f| of the samples in the neighborhood.
+        - The typical point has the median distance and the median |f| of those end points of the random sub-intervals
+          that lie beyond the neighborhood on the same side.
+
+        The exponent is NaN if 1 of the 2 points is missing. The near point is missing if that side has no sample in the
+        neighborhood. The typical point is missing if the root lies so close to
+        the interval edge that no end of a random sub-interval lies on that side.
+        """
+        exponents = np.full(2, np.nan)
+        for i_side, side in [(0, -1), (1, +1)]:
+            near_point = self._samples_around_root.compute_median_point(
+                side=side, max_distance=self._analysis_scales.boundary
+            )
+            typical_point = self._random_sub_intervals.compute_median_point(
+                self._samples_around_root.root_x, side=side, min_distance=self._analysis_scales.boundary
+            )
+            if near_point is not None and typical_point is not None:
+                exponents[i_side] = self._compute_exponent(
+                    log2_distance_nearer=near_point.log2_distance,
+                    log2_abs_fx_nearer=near_point.log2_abs_fx,
+                    log2_distance_farther=typical_point.log2_distance,
+                    log2_abs_fx_farther=typical_point.log2_abs_fx,
+                )
+        return exponents
+
+    @cached_property
+    def _log2_abs_fx_ratio_dx_to_far(self) -> np.ndarray:
+        """Return log2(|f| at the distance dx / |f| at the far distance), per side.
+
+        The result is -inf if f is 0 at the distance dx, also if f is 0 at both distances: a stretch of zeros around the
+        root is not a step.
+        """
+        log2_abs_fx_at_distance_dx = self._samples_around_root.log2_abs_fx_at_distance_dx
+        return np.where(
+            log2_abs_fx_at_distance_dx == LOG2_OF_ZERO,
+            -np.inf,
+            log2_abs_fx_at_distance_dx - self._samples_around_root.log2_abs_fx_at_far_distance,
+        )
+
+    def _average_over_neighborhood(self, values: np.ndarray) -> float:
+        """Return the average over the halvings in the neighborhood of the root, and over the passes.
+
+        At each halving, the values are averaged over the sides that lie inside the interval there. So if the root lies
+        close to an interval edge, the side toward the other edge counts for more.
+
+        Args:
+            values: 1 value per pass, side and halving. An axis can be left out or have length 1 if the value is the
+                same for all its elements.
         """
         is_start_in_interval = self._samples_around_root.is_start_in_interval
-        strength_per_halving = np.sum(strength * is_start_in_interval, axis=0) / np.sum(is_start_in_interval, axis=0)
+        values_per_halving = np.sum(values * is_start_in_interval, axis=-2) / np.sum(is_start_in_interval, axis=0)
 
         # the neighborhood ends inside a halving, whose weight is the fraction of it that lies inside the neighborhood
         n_halvings_in_neighborhood = self._analysis_scales.n_halvings_below_boundary
-        weights = np.clip(n_halvings_in_neighborhood - np.arange(len(strength_per_halving)), 0.0, 1.0)
+        weights = np.clip(n_halvings_in_neighborhood - np.arange(values_per_halving.shape[-1]), 0.0, 1.0)
+        averages_per_pass = np.sum(weights * values_per_halving, axis=-1) / n_halvings_in_neighborhood
 
         # rounding can put the average just above 1
-        return min(float(np.sum(weights * strength_per_halving)) / n_halvings_in_neighborhood, 1.0)
+        return min(float(np.mean(averages_per_pass)), 1.0)
+
+    @staticmethod
+    def _average_with_global_part(local_values: np.ndarray, global_values: np.ndarray) -> np.ndarray:
+        """Return the average of each local value and its side's global value; a global value that is NaN is left out.
+
+        Args:
+            local_values: 1 value per pass, side and halving.
+            global_values: 1 value per side; NaN for a side without a global part.
+        """
+        global_values = global_values[:, np.newaxis]
+        return np.where(np.isnan(global_values), local_values, 0.5 * (local_values + global_values))
+
+    @staticmethod
+    def _compute_flatness(exponents: np.ndarray) -> np.ndarray:
+        """Return 1 - 1/p, which is 0 for a line and approaches 1 as the root gets flatter; 0 for p < 1."""
+        return 1.0 - 1.0 / np.maximum(exponents, 1.0)
+
+    @staticmethod
+    def _compute_steepness(exponents: np.ndarray) -> np.ndarray:
+        """Return 1 - p, which is 0 for a line and 1 for a step, limited to values from 0 to 1."""
+        return np.clip(1.0 - exponents, 0.0, 1.0)
+
+    @staticmethod
+    def _compute_exponent(
+        *,
+        log2_distance_nearer: np.ndarray | float,
+        log2_abs_fx_nearer: np.ndarray | float,
+        log2_distance_farther: np.ndarray | float,
+        log2_abs_fx_farther: np.ndarray | float,
+    ) -> np.ndarray:
+        """Return the exponent p with which |f| grows as distance**p between 2 points on the same side of the root.
+
+        The exponent is inf where f is exactly 0 at the nearer point, so that a stretch of zeros counts as infinitely
+        flat.
+        """
+        slopes = (log2_abs_fx_farther - log2_abs_fx_nearer) / (log2_distance_farther - log2_distance_nearer)
+        return np.where(log2_abs_fx_nearer == LOG2_OF_ZERO, np.inf, slopes)
