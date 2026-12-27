@@ -53,7 +53,20 @@ A side ends at the first of:
 
 A side with only 1 sample counts as a side without samples, because 1 sample doesn't show how the function grows.
 
-Each side also gets **2 samples at exact distances**: 1 at `dx`, and 1 at the boundary. If the side ends before the boundary in every pass, the sample for the boundary lies at the start of the last halving that has a sample.
+Each side also gets **2 samples at exact distances**: 1 at `dx`, and 1 at the boundary. `STEEP` and `DISCONTINUOUS` compare `|f|` at these 2 distances.
+
+The sample at the boundary must not lie behind another root, because `|f|` there says nothing about this root. So **if any pass ends before the boundary**, that sample moves closer to the root: to the start of the last halving that has a sample in the pass that ends first. A pass without samples on that side doesn't count.
+
+The pass that ends first decides, because a pass can miss another root:
+
+- **A pass sees another root only if 1 of its samples has the wrong sign.** For example, if the next roots lie at the distances `4e-5` and `8e-5`, a pass with samples at `3.5e-5` and `9e-5` sees the expected sign at both, and continues.
+- **So a pass that gets far doesn't prove that there is no other root on the way,** but a pass that ends early because of a wrong sign proves that there is one.
+
+If the pass that gets farthest decided, a narrow cluster of roots could look like a strong pole, although f is continuous. The sample at the boundary would then often lie behind another root, where `|f|` counts as 0, so `|f|` would seem to fall to 0 with the distance.
+
+This can still happen if all passes miss the other root. It is rare, and gets rarer with more passes.
+
+This rule has a price for a function with a little noise. The noise makes f change sign at many places close to the root, so some pass often ends just beyond `dx`. `|f|` is then compared at 2 distances that lie close together, where it is about equally large, so the root looks more like a step.
 
 The **rest of the function** is described by random parts of the whole interval: both ends of each part lie at random places.
 
