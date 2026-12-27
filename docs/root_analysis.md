@@ -24,7 +24,7 @@ A solver that halves its interval spends 1 iteration on each scale, so most scor
 
 The distances to the root are split into **halvings**: halving `k` runs from `2**k * dx` to `2**(k+1) * dx`. Within the neighborhood, every score except `DISCONTINUOUS` is the average, over the halvings, of how strongly the function shows the property there.
 
-Every halving counts equally, so **most of the weight of such an average lies close to the root**.
+Every halving counts equally, except that `IRREGULAR` leaves out the one closest to the root. So **most of the weight of such an average lies close to the root**.
 
 On `[-1, 1]` with `dx = 1e-9`, the neighborhood ends at a distance of about `4.5e-5`, and holds about 15 of the 30 halvings between `dx` and the interval edge.
 
@@ -126,9 +126,11 @@ If `|f|` is 0 at both distances, `r` is 0, so that a stretch of zeros is not a s
 
 **`IRREGULAR`** compares each sample with the 2 samples next to it on the same side.
 
-On a plot of `log2(|f|)` against `log2(distance)`, the irregularity of a halving is the vertical distance between its sample and the straight line through those 2 neighbors, limited to 1. A power of the distance is a straight line on that plot, so its irregularity is 0.
+On a plot of `log2(|f|)` against `log2(distance)`, the irregularity of a halving follows from `d`, the vertical distance between its sample and the straight line through those 2 neighbors. The irregularity is `d / (d + 1)`, so it is 0.5 where `|f|` is 2 times as large or as small as the line says, and approaches 1 for larger factors.
 
-The irregularity is also 0 where f is exactly 0 at any of the 3 samples, and at the first and last sample of a side, because these have only 1 neighbor.
+A power of the distance is a straight line on that plot, so its irregularity is 0.
+
+The irregularity is also 0 where f is exactly 0 at any of the 3 samples, and at the last sample of a side, which has only 1 neighbor. The first sample of a side has only 1 neighbor too, but its halving doesn't count in the score.
 
 **`ASYMMETRIC`** compares the 2 sides.
 
@@ -141,6 +143,7 @@ The score of 1 root averages the values:
 - **Over the sides:** in each halving, only the sides on which that halving starts inside the interval count. So if a root lies close to an interval edge, the side toward the farther edge counts for more. The asymmetry needs both sides, so it is 0 beyond the nearer edge.
 - **Over the halvings:** the average covers the halvings in the neighborhood of the root.
   - `DISCONTINUOUS` has only 1 value per side, which counts in each of these halvings.
+  - `IRREGULAR` leaves out the halving closest to the root, because no sample lies between that halving and the root to compare with. If that halving counted as 0, no function could reach a score of 1.
   - The boundary usually lies inside a halving. The weight of that halving is the fraction of it that lies inside the neighborhood.
   - On a side that ends before the interval edge, the flatness, steepness and irregularity beyond the end of that side count as 0, because the points there lie closer to another root.
 - **Over the passes:** the average covers all passes around that root.
@@ -162,7 +165,7 @@ These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`, at the
 | `x` | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 | `x**3` | 0.00 | 0.67 | 0.00 | 0.00 | 0.00 |
 | `x**9` | 0.00 | 0.89 | 0.00 | 0.00 | 0.00 |
-| `x**3 + 1e-12 * x` | 0.06 | 0.46 | 0.00 | 0.00 | 0.00 |
+| `x**3 + 1e-12 * x` | 0.05 | 0.46 | 0.00 | 0.00 | 0.00 |
 | `x**3 + 1e-6 * x` | 0.00 | 0.23 | 0.00 | 0.00 | 0.00 |
 | `x`, but 0 for `abs(x) < 1e-6` | 0.00 | 0.86 | 0.00 | 0.00 | 0.01 |
 | `x**(1/3)` | 0.00 | 0.00 | 0.65 | 0.03 | 0.00 |
@@ -176,7 +179,7 @@ These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`, at the
 | `1/x` | 0.00 | 0.00 | 0.00 | 1.00 | 0.00 |
 | `x` for `x < 0`, `10 * x` for `x >= 0` | 0.00 | 0.00 | 0.00 | 0.00 | 0.29 |
 | `x` for `x < 0`, `x**3` for `x >= 0` | 0.00 | 0.33 | 0.00 | 0.00 | 0.84 |
-| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.51 | 0.06 | 0.15 | 0.00 | 0.00 |
+| `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.33 | 0.06 | 0.15 | 0.00 | 0.00 |
 | `x * (1 + 0.9 * sin(1000 * x))` | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 |
 
 A function that shows a property only at some distances scores lower than a function that shows it at every distance:

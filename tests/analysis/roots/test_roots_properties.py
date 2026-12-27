@@ -5,7 +5,9 @@ import numpy as np
 import pytest
 
 from snuffled._core.analysis import FunctionSampler
-from snuffled._core.models import RootProperty, SnuffledRootProperties
+from snuffled._core.analysis.roots import RootsAnalyser
+from snuffled._core.analysis.sampling import RandomSubIntervalSampler
+from snuffled._core.models import AnalysisScales, RootProperty, SnuffledRootProperties
 from snuffled._core.utils.rng_seed import RngSeed
 from tests.analysis.helpers import new_roots_analyser
 from tests.helpers import noise_from_float
@@ -80,7 +82,7 @@ def _extract_root_props(
         # only at the distances where that behavior dominates
         (lambda x: x + math.copysign(1e-6, x), {RootProperty.STEEP: 0.37, RootProperty.DISCONTINUOUS: 0.02}),
         (lambda x: x + math.copysign(1e-3, x), {RootProperty.STEEP: 0.03, RootProperty.DISCONTINUOUS: 0.49}),
-        (lambda x: x**3 + 1e-12 * x, {RootProperty.IRREGULAR: 0.06, RootProperty.FLAT: 0.46}),
+        (lambda x: x**3 + 1e-12 * x, {RootProperty.IRREGULAR: 0.05, RootProperty.FLAT: 0.46}),
         (lambda x: x if x < 0 else x**3, {RootProperty.FLAT: 0.33, RootProperty.ASYMMETRIC: 0.84}),
         # a steep part that is much wider than dx scores on STEEP, not on DISCONTINUOUS
         (lambda x: math.tanh(1e6 * x), {RootProperty.STEEP: 0.63}),
@@ -113,8 +115,59 @@ def test_root_properties_irregular(seed: int):
     props = _extract_root_props(lambda x: _log_periodic_wave(x - 0.0123), seed=seed)
 
     # --- assert -----------------------
-    assert 0.4 <= props[RootProperty.IRREGULAR] <= 0.6
+    assert 0.28 <= props[RootProperty.IRREGULAR] <= 0.38
     assert all(props[prop] <= 0.25 for prop in RootProperty if prop != RootProperty.IRREGULAR)
+
+
+@pytest.mark.parametrize("dx, n_fun_samples", [(1e-2, 10), (1e-6, 1000), (1e-12, 1000)])
+def test_root_properties_irregular_rises_to_1(dx: float, n_fun_samples: int):
+    """IRREGULAR keeps rising as the noise around the root gets stronger, and gets close to 1 at every dx."""
+    # --- act --------------------------
+    # |f| differs from a line by up to a factor 2**amplitude
+    scores = [
+        np.mean(
+            [
+                _extract_root_props(
+                    lambda x, amplitude=amplitude: x * 2.0 ** (amplitude * noise_from_float(x)),
+                    seed=seed,
+                    dx=dx,
+                    n_fun_samples=n_fun_samples,
+                )[RootProperty.IRREGULAR]
+                for seed in range(20)
+            ]
+        )
+        for amplitude in [0.0, 1.0, 4.0, 16.0, 64.0, 900.0]
+    ]
+
+    # --- assert -----------------------
+    assert np.all(np.diff(scores) > 0.02)
+    assert scores[0] == pytest.approx(0.0, abs=1e-6)
+    assert scores[-1] >= 0.97
+
+
+def test_root_properties_irregular_without_enough_halvings():
+    """IRREGULAR is 0 if the neighborhood of the root ends inside the halving closest to the root."""
+    # --- arrange ----------------------
+    dx = 1e-3
+    function_sampler = FunctionSampler(
+        lambda x: x * 2.0 ** (16 * noise_from_float(x)),
+        x_min=-1.0,
+        x_max=1.0,
+        dx=dx,
+        rng_seed=RngSeed(0),
+        n_fun_samples=100,
+        n_roots=100,
+    )
+    # an interval of 3 * dx gives a neighborhood of 0.8 halvings; the function sampler rejects such an interval, so the
+    # scales are set apart from it
+    analyser = RootsAnalyser(
+        RandomSubIntervalSampler(function_sampler, RngSeed(0), min_width=dx),
+        RngSeed(0),
+        AnalysisScales(dx=dx, whole_interval_width=3 * dx),
+    )
+
+    # --- act / assert -----------------
+    assert analyser.extract_property(RootProperty.IRREGULAR) == 0.0
 
 
 @pytest.mark.parametrize("dx", [1e-3, 1e-2, 0.1])
