@@ -170,13 +170,13 @@ def test_root_properties_irregular_at_every_distance_is_not_discontinuous(seed: 
 
 @pytest.mark.parametrize("width", [0.004, 0.003, 0.001])
 def test_root_properties_narrow_cluster_of_roots_is_not_discontinuous(width: float):
-    """A continuous function with many roots close together scores on STEEP, and hardly on DISCONTINUOUS."""
+    """A continuous function with many roots close together has a DISCONTINUOUS score near 0, and a higher STEEP."""
 
     # --- arrange ----------------------
     spacing = width / 100
 
     def fun(x: float) -> float:
-        """Return a wave with 101 roots around 0.0123, and a constant of -1 or 1 on each side of that wave."""
+        """Return a wave with many roots around 0.0123, cut off where it is -1 or 1, and constant beyond that."""
         if abs(x - 0.0123) < 50.5 * spacing:
             return math.sin(math.pi * (x - 0.0123) / spacing)
         else:

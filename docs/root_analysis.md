@@ -57,20 +57,24 @@ Each side also gets **2 samples at exact distances**: 1 at `dx`, and 1 at the bo
 
 The sample at the boundary must not lie behind another root, because `|f|` there says nothing about this root.
 
-So **if a side ends before the boundary in any pass**, the sample at the boundary on that side moves closer to the root. It then lies at the start of the last halving that has a sample in the pass in which that side ends first. A pass without samples on that side doesn't count.
+So **if a side ends before the boundary in any pass**, the sample at the boundary on that side moves closer to the root. It then lies at the start of a halving: the last one with a sample in the pass that ends closest to the root on that side. A pass without samples on that side doesn't count.
 
-The pass that ends first decides, because a pass can miss another root:
+The pass that ends closest to the root decides, because a pass can miss another root:
 
-- **A pass detects another root only if f has a different sign at 1 of its samples** than right next to the root on that side. For example, if the next roots lie at the distances `4e-5` and `8e-5`, a pass with samples at `3.5e-5` and `9e-5` finds the expected sign at both, because f changes sign twice between them. The pass then continues.
+- **A pass detects another root only if f has a different sign at 1 of its samples** than right next to the root on that side.
+
+  For example, if the next roots lie at the distances `4e-5` and `8e-5`, a pass with samples at `3.5e-5` and `9e-5` finds the same sign at both as right next to the root, because f changes sign twice between them. The pass then continues.
 - **So a pass that gets far doesn't prove that there is no other root on the way,** but a pass that ends early because of a different sign proves that there is one.
 
-If the pass that gets farthest determined the place of the sample at the boundary, a narrow cluster of roots could look like a pole, although f is continuous. That sample would then often lie behind another root, at a place where f has a different sign. `|f|` counts as 0 there, so `|f|` would seem to fall to 0 as the distance grows.
+If the pass that gets farthest determined the place of the sample at the boundary, a narrow cluster of roots could look like a pole, although f is continuous.
+
+The sample at the boundary would then often lie behind another root, at a place where f has a different sign. `|f|` counts as 0 there, so `|f|` would seem to fall to 0 as the distance grows.
 
 The sample at the boundary can still lie behind another root if all passes miss that root. That is rare, and gets rarer with more passes.
 
-For a function with a little noise, using the pass that ends first can make the root look more like a step. The noise makes f change sign at many places close to the root, so at least 1 pass often ends just beyond `dx`.
+For a function with a little noise, using the pass that ends closest to the root can make the root look more like a step. The noise makes f change sign at many places close to the root, so at least 1 pass often ends just beyond `dx`.
 
-`|f|` is then compared at 2 distances that lie close together, where it is about equally large.
+The sample at the boundary then lies close to the sample at `dx`, so `|f|` is about equally large at both, as it is for a step.
 
 The **rest of the function** is described by random parts of the whole interval: both ends of each part lie at random places.
 
