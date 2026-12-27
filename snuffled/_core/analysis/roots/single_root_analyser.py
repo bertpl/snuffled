@@ -9,6 +9,10 @@ from snuffled._core.utils.constants import LOG2_OF_ZERO
 # At this difference in log2(|f|) between the 2 sides of a root, the asymmetry is half of its maximum.
 _LOG2_DIFFERENCE_AT_HALF_ASYMMETRY = 8.0
 
+# At this difference between log2(|f|) at a sample and the straight line through the 2 neighboring samples, the
+# irregularity is half of its maximum.
+_LOG2_DIFFERENCE_AT_HALF_IRREGULARITY = 1.0
+
 
 class SingleRootAnalyser:
     """`SingleRootAnalyser` computes a value for each `RootProperty` of 1 root.
@@ -22,6 +26,10 @@ class SingleRootAnalyser:
 
     IRREGULAR and ASYMMETRIC are averages over the halvings in the neighborhood, and so is a part of FLAT and STEEP.
     These averages grow with the number of iterations that the property affects.
+
+    The average for IRREGULAR leaves out the halving closest to the root. The irregularity compares a sample with the
+    samples in the 2 neighboring halvings, and no sample lies between that halving and the root. If that halving counted
+    as 0, no function could reach a score of 1.
 
     FLAT and STEEP follow from the exponent p, with which |f| grows as distance**p on 1 side of the root:
 
@@ -84,7 +92,14 @@ class SingleRootAnalyser:
             RootProperty.DISCONTINUOUS: self._compute_discontinuous_per_side()[:, np.newaxis],
             RootProperty.ASYMMETRIC: self._compute_asymmetric_per_halving()[:, np.newaxis],
         }
-        return SnuffledRootProperties([self._average_over_neighborhood(values[prop]) for prop in RootProperty])
+        return SnuffledRootProperties(
+            [
+                self._average_over_neighborhood(
+                    values[prop], is_closest_halving_included=(prop != RootProperty.IRREGULAR)
+                )
+                for prop in RootProperty
+            ]
+        )
 
     # --------------------------------------------------------------------------
     #  Values per side or per halving
@@ -115,24 +130,26 @@ class SingleRootAnalyser:
             return 1.0 / (1.0 + np.exp2(-self._log2_abs_fx_ratio_dx_to_far))
 
     def _compute_irregular_per_halving(self) -> np.ndarray:
-        """Return how far each log2(|f|) lies from the line through its 2 neighbors, limited to 1.
+        """Return d/(d+h) per pass, side and halving, where d is how far log2(|f|) lies from a straight line.
 
-        The irregularity, per pass, side and halving, is 0 at the first and last sample of a side, and where f is
-        exactly 0 at 1 of the 3 samples.
+        The line connects the samples in the 2 neighboring halvings, and h is `_LOG2_DIFFERENCE_AT_HALF_IRREGULARITY`.
+
+        The irregularity is 0 at the first and last sample of a side, and where f is exactly 0 at the sample or at
+        either of its 2 neighbors.
         """
         # the axis for the sides lets the distances, which are the same on both sides, broadcast to the shape of y
         x = self._samples_around_root.log2_distances_in_dx[:, np.newaxis]
         y = self._samples_around_root.log2_abs_fx
         is_sampled = self._samples_around_root.is_sampled
-        irregularity = np.zeros_like(y)
+        difference_from_line = np.zeros_like(y)
         if y.shape[-1] >= 3:
             farther_weight = (x[..., 1:-1] - x[..., :-2]) / (x[..., 2:] - x[..., :-2])
             y_on_line = (1.0 - farther_weight) * y[..., :-2] + farther_weight * y[..., 2:]
             y_lowest = np.minimum(np.minimum(y[..., :-2], y[..., 1:-1]), y[..., 2:])
             # a side is sampled up to its end without gaps, so a sampled farther neighbor implies the other 2 samples
             is_usable = is_sampled[..., 2:] & (y_lowest > LOG2_OF_ZERO)
-            irregularity[..., 1:-1] = np.where(is_usable, np.minimum(np.abs(y[..., 1:-1] - y_on_line), 1.0), 0.0)
-        return irregularity
+            difference_from_line[..., 1:-1] = np.where(is_usable, np.abs(y[..., 1:-1] - y_on_line), 0.0)
+        return difference_from_line / (difference_from_line + _LOG2_DIFFERENCE_AT_HALF_IRREGULARITY)
 
     def _compute_asymmetric_per_halving(self) -> np.ndarray:
         """Return d/(d+h) per pass and halving, where d is the difference in log2(|f|) between the sides.
@@ -219,7 +236,7 @@ class SingleRootAnalyser:
             log2_abs_fx_at_distance_dx - self._samples_around_root.log2_abs_fx_at_far_sample,
         )
 
-    def _average_over_neighborhood(self, values: np.ndarray) -> float:
+    def _average_over_neighborhood(self, values: np.ndarray, *, is_closest_halving_included: bool) -> float:
         """Return the average over the halvings in the neighborhood of the root, and over the passes.
 
         At each halving, the values are averaged over the sides that lie inside the interval there. So if the root lies
@@ -228,6 +245,12 @@ class SingleRootAnalyser:
         Args:
             values: 1 value per pass, side and halving. An axis can be left out or have length 1 if the value is the
                 same for all its elements.
+            is_closest_halving_included: If False, the halving closest to the root counts neither in the weighted sum
+                nor in the total weight of the average.
+
+        Returns:
+            The average, or 0.0 if no halving is left because the neighborhood ends inside the halving closest to the
+            root.
         """
         is_start_in_interval = self._samples_around_root.is_start_in_interval
         values_per_halving = np.sum(values * is_start_in_interval, axis=-2) / np.sum(is_start_in_interval, axis=0)
@@ -235,7 +258,15 @@ class SingleRootAnalyser:
         # the neighborhood ends inside a halving, whose weight is the fraction of it that lies inside the neighborhood
         n_halvings_in_neighborhood = self._analysis_scales.n_halvings_below_boundary
         weights = np.clip(n_halvings_in_neighborhood - np.arange(values_per_halving.shape[-1]), 0.0, 1.0)
-        averages_per_pass = np.sum(weights * values_per_halving, axis=-1) / n_halvings_in_neighborhood
+        if is_closest_halving_included:
+            total_weight = n_halvings_in_neighborhood
+        else:
+            weights[0] = 0.0
+            total_weight = n_halvings_in_neighborhood - 1.0
+            # the neighborhood is this short only for a dx so coarse that `FunctionSampler` rejects it
+            if total_weight <= 0.0:
+                return 0.0
+        averages_per_pass = np.sum(weights * values_per_halving, axis=-1) / total_weight
 
         # rounding can put the average just above 1
         return min(float(np.mean(averages_per_pass)), 1.0)
