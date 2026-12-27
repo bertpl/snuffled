@@ -186,7 +186,8 @@ def test_root_properties_narrow_cluster_of_roots_is_not_discontinuous(width: flo
     props = [_extract_root_props(fun, seed=seed, n_fun_samples=10_000) for seed in range(10)]
 
     # --- assert -----------------------
-    # for a single seed, all sampling passes around a root can miss the next root, which raises DISCONTINUOUS
+    # for a single seed, all sampling passes around a root can miss the next root, which raises DISCONTINUOUS,
+    # so the test checks the mean over all seeds
     assert np.mean([p[RootProperty.DISCONTINUOUS] for p in props]) <= 0.05
     assert np.mean([p[RootProperty.STEEP] for p in props]) >= 0.3
 

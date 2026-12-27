@@ -33,8 +33,9 @@ class SamplesAroundRoot:
 
     Each side also has 1 sample exactly at the distance dx, and 1 exactly at the far distance.
 
-    If a pass ends before the far distance, because another root or the interval edge is near, the sample for the far
-    distance lies closer to the root. `_compute_side_far_distance` says where, and why the pass that ends first decides.
+    If a pass ends before the far distance, because another root or the interval edge is near, the far sample, which is
+    the sample for the far distance, lies closer to the root. `_compute_far_sample_distance` says where, and why the
+    pass that ends first decides.
 
     A side that has no samples in any pass doesn't get these 2 samples either.
 
@@ -123,25 +124,29 @@ class SamplesAroundRoot:
             return []
 
     @staticmethod
-    def _compute_side_far_distance(
+    def _compute_far_sample_distance(
         n_sampled_halvings_per_pass: np.ndarray, *, dx: float, far_distance: float
     ) -> float | None:
         """Return the distance for the far sample of 1 side, or None if no pass has samples on that side.
 
-        The far sample must not lie behind another root: f has the wrong sign there, or an |f| that belongs to that
-        other root.
+        The far sample is the sample at `far_distance`, or closer to the root if a pass ends before that distance. It
+        must not lie behind another root, because |f| there says nothing about this root.
 
-        The passes can disagree about whether there is another root. A pass sees another root only if 1 of its samples
-        has the wrong sign, and it can miss roots that lie between 2 of its samples. For example, if f has other roots
-        at the distances 4e-5 and 8e-5, a pass with samples at 3.5e-5 and 9e-5 sees the expected sign at both.
+        The pass that ends first decides, because the passes can disagree about whether there is another root. A pass
+        detects another root only if 1 of its samples has the wrong sign, and it can miss roots that lie between 2 of
+        its samples.
+
+        For example, if f has other roots at the distances 4e-5 and 8e-5, a pass with samples at 3.5e-5 and 9e-5 finds
+        the expected sign at both, because f changes sign twice between them.
 
         So a pass that reaches far doesn't prove that there is no other root on the way, but a pass that ends early
-        because of a wrong sign proves that there is one. That is why the pass that ends first decides, and not the pass
-        that reaches farthest. The far sample can still lie behind another root if all passes miss that root, which gets
-        less likely with more passes.
+        because of a wrong sign proves that there is one.
 
-        The result is `far_distance` if that pass has a sample in the halving that holds `far_distance`. If not, the
-        result is the start of the last halving in which that pass has a sample.
+        The far sample can still lie behind another root if all passes miss that root, which gets less likely with more
+        passes.
+
+        The result is `far_distance` if the pass that ends first has a sample in the halving that holds `far_distance`.
+        If not, the result is the start of the last halving in which that pass has a sample.
 
         Args:
             n_sampled_halvings_per_pass: The number of halvings with a sample on this side, for each pass. A pass
@@ -153,11 +158,11 @@ class SamplesAroundRoot:
         if len(n_sampled_halvings_per_pass) == 0:
             return None
 
-        n_sampled_halvings = int(np.min(n_sampled_halvings_per_pass))
-        if n_sampled_halvings > math.log2(far_distance / dx):
+        min_n_sampled_halvings = int(np.min(n_sampled_halvings_per_pass))
+        if min_n_sampled_halvings > math.log2(far_distance / dx):
             return far_distance
         else:
-            return dx * 2.0 ** (n_sampled_halvings - 1)
+            return dx * 2.0 ** (min_n_sampled_halvings - 1)
 
     # --------------------------------------------------------------------------
     #  Factory methods
@@ -172,8 +177,8 @@ class SamplesAroundRoot:
         is not always sampled at the same place. `root` must be one of the roots of `function_sampler`.
 
         Each side that has samples also gets 1 sample at the distance dx and 1 at `far_distance`, or closer to the root
-        if the side ends before that distance. `far_distance` must be larger than dx. The samples of the passes continue
-        1 halving beyond the halving that holds `far_distance`.
+        if any pass with samples on that side ends before that distance. `far_distance` must be larger than dx. The
+        samples of the passes continue 1 halving beyond the halving that holds `far_distance`.
 
         This method evaluates the function up to twice per halving and pass, once on each side, and up to 4 times more
         for the samples at exact distances.
@@ -210,15 +215,15 @@ class SamplesAroundRoot:
                 abs_fx[i_pass, i_side, : len(side_abs_fx)] = side_abs_fx
                 is_sampled[i_pass, i_side, : len(side_abs_fx)] = True
 
-            # the far sample must not lie behind another root, also if only 1 of the passes sees that root
-            side_far_distance = cls._compute_side_far_distance(
+            # the far sample must not lie behind another root, even if only 1 of the passes detects that root
+            far_sample_distance = cls._compute_far_sample_distance(
                 np.sum(is_sampled[:, i_side], axis=1), dx=dx, far_distance=far_distance
             )
-            if side_far_distance is None:
+            if far_sample_distance is None:
                 continue
             for abs_fx_at_distance, distance in [
                 (abs_fx_at_distance_dx, dx),
-                (abs_fx_at_far_distance, side_far_distance),
+                (abs_fx_at_far_distance, far_sample_distance),
             ]:
                 fx_times_expected_sign = cls._sample_fx_times_expected_sign(
                     root, function_sampler, side=side, distance=distance
