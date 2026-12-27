@@ -216,7 +216,7 @@ class SingleRootAnalyser:
         return np.where(
             log2_abs_fx_at_distance_dx == LOG2_OF_ZERO,
             -np.inf,
-            log2_abs_fx_at_distance_dx - self._samples_around_root.log2_abs_fx_at_far_distance,
+            log2_abs_fx_at_distance_dx - self._samples_around_root.log2_abs_fx_at_far_sample,
         )
 
     def _average_over_neighborhood(self, values: np.ndarray) -> float:

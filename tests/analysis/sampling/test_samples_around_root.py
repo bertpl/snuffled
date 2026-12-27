@@ -181,7 +181,7 @@ def test_samples_around_root_ignores_single_sample(seed: int):
     # --- assert -----------------------
     assert not np.any(samples.is_sampled[:, 0])
     assert np.all(samples.is_sampled[:, 1])
-    assert samples.log2_abs_fx_at_distance_dx[0] == samples.log2_abs_fx_at_far_distance[0] == LOG2_OF_ZERO
+    assert samples.log2_abs_fx_at_distance_dx[0] == samples.log2_abs_fx_at_far_sample[0] == LOG2_OF_ZERO
 
 
 # ==================================================================================================
@@ -194,11 +194,11 @@ def test_samples_around_root_at_exact_distances():
 
     # --- assert -----------------------
     assert samples.log2_abs_fx_at_distance_dx == pytest.approx([-30.0, -27.0])
-    assert samples.log2_abs_fx_at_far_distance == pytest.approx([-14.5, -11.5])
+    assert samples.log2_abs_fx_at_far_sample == pytest.approx([-14.5, -11.5])
 
 
-def test_samples_around_root_far_distance_moves_closer_with_near_root():
-    """If a side ends before the far distance, the sample for it lies at the start of the last sampled halving."""
+def test_samples_around_root_far_sample_moves_closer_with_near_root():
+    """If a pass ends before the far distance, the far sample lies at the start of that pass's last sampled halving."""
     # --- arrange ----------------------
     next_root = 2.0**-18.5
     function_sampler = _new_function_sampler(lambda x: x * (next_root - x) * (x + 2.0))
@@ -209,13 +209,49 @@ def test_samples_around_root_far_distance_moves_closer_with_near_root():
     samples = _new_samples(function_sampler, root=root)
 
     # --- assert -----------------------
-    last_halving = np.max(np.sum(samples.is_sampled[:, 1], axis=1)) - 1
-    far_distance = _DX * 2.0**last_halving
-    assert far_distance < next_root
-    assert samples.log2_abs_fx_at_far_distance[1] == pytest.approx(math.log2(function_sampler.f(root.x + far_distance)))
-    assert samples.log2_abs_fx_at_far_distance[0] == pytest.approx(
+    min_last_halving = np.min(np.sum(samples.is_sampled[:, 1], axis=1)) - 1
+    far_sample_distance = _DX * 2.0**min_last_halving
+    assert far_sample_distance < next_root
+    assert samples.log2_abs_fx_at_far_sample[1] == pytest.approx(
+        math.log2(function_sampler.f(root.x + far_sample_distance))
+    )
+    assert samples.log2_abs_fx_at_far_sample[0] == pytest.approx(
         math.log2(abs(function_sampler.f(root.x - _FAR_DISTANCE)))
     )
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_samples_around_root_far_sample_ignores_passes_that_miss_other_roots(seed: int):
+    """The far sample lies before the nearest other root, even if some passes miss the other roots."""
+    # --- arrange ----------------------
+    spacing = 2.0**-14.7  # the next root lies just before the far distance
+    function_sampler = _new_function_sampler(lambda x: math.sin(math.pi * x / spacing))
+    root = find_odd_root(function_sampler.f, x_min=-0.5 * spacing, x_max=0.4 * spacing, dx_min=1e-30)
+    function_sampler.roots = [root]
+    # hide the other roots that the sample grid shows, so that only a pass's own samples can reveal another root
+    function_sampler.compute_nearest_sign_change_distances = lambda _: np.array([np.inf, np.inf])
+
+    # --- act --------------------------
+    samples = _new_samples(function_sampler, root=root, seed=seed, n_passes=20)
+
+    # --- assert -----------------------
+    n_sampled_halvings = np.sum(samples.is_sampled, axis=2)  # each row is a pass, each column is a side
+    for i_side in [0, 1]:
+        far_sample_distance = _DX * 2.0 ** (np.min(n_sampled_halvings[:, i_side]) - 1)
+        assert np.max(n_sampled_halvings[:, i_side]) == _N_HALVINGS  # at least 1 pass misses the other roots
+        assert far_sample_distance < spacing
+        assert samples.log2_abs_fx_at_far_sample[i_side] == pytest.approx(
+            math.log2(math.sin(math.pi * far_sample_distance / spacing)), abs=1e-6
+        )
+
+
+def test_samples_around_root_far_sample_ignores_passes_without_samples():
+    """A pass without samples on a side doesn't affect where the far sample of that side lies."""
+    # --- act / assert -----------------
+    compute_far_sample_distance = SamplesAroundRoot._compute_far_sample_distance
+    assert compute_far_sample_distance(np.array([0, 12, 14]), dx=_DX, far_distance=_FAR_DISTANCE) == _DX * 2.0**11
+    assert compute_far_sample_distance(np.array([0, 17]), dx=_DX, far_distance=_FAR_DISTANCE) == _FAR_DISTANCE
+    assert compute_far_sample_distance(np.array([0, 0]), dx=_DX, far_distance=_FAR_DISTANCE) is None
 
 
 @pytest.mark.parametrize("fx_in_band", [0.0, -1.0])
@@ -229,7 +265,7 @@ def test_samples_around_root_wrong_sign_at_exact_distance_counts_as_zero(fx_in_b
     samples = _new_samples(function_sampler)
 
     # --- assert -----------------------
-    assert samples.log2_abs_fx_at_far_distance == pytest.approx([-14.5, LOG2_OF_ZERO])
+    assert samples.log2_abs_fx_at_far_sample == pytest.approx([-14.5, LOG2_OF_ZERO])
     assert np.all(samples.is_sampled)
 
 

@@ -168,6 +168,30 @@ def test_root_properties_irregular_at_every_distance_is_not_discontinuous(seed: 
     assert props[RootProperty.DISCONTINUOUS] <= 0.15
 
 
+@pytest.mark.parametrize("width", [0.004, 0.003, 0.001])
+def test_root_properties_narrow_cluster_of_roots_is_not_discontinuous(width: float):
+    """A continuous function with many roots close together has a DISCONTINUOUS score near 0, and a higher STEEP."""
+
+    # --- arrange ----------------------
+    spacing = width / 100
+
+    def fun(x: float) -> float:
+        """Return a wave with many roots around 0.0123, cut off where it is -1 or 1, and constant beyond that."""
+        if abs(x - 0.0123) < 50.5 * spacing:
+            return math.sin(math.pi * (x - 0.0123) / spacing)
+        else:
+            return math.copysign(1.0, x - 0.0123)
+
+    # --- act --------------------------
+    props = [_extract_root_props(fun, seed=seed, n_fun_samples=10_000) for seed in range(10)]
+
+    # --- assert -----------------------
+    # for a single seed, all sampling passes around a root can miss the next root, which raises DISCONTINUOUS,
+    # so the test checks the mean over all seeds
+    assert np.mean([p[RootProperty.DISCONTINUOUS] for p in props]) <= 0.05
+    assert np.mean([p[RootProperty.STEEP] for p in props]) >= 0.3
+
+
 @pytest.mark.parametrize(
     "max_distance_of_zeros, expected_flat",
     [
