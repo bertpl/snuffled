@@ -258,23 +258,24 @@ class RandomSubIntervals:
         n_sub_intervals_ended = np.searchsorted(sorted_x_right, sorted_x_left, side="left")
         return float(np.max(n_sub_intervals_started - n_sub_intervals_ended)) / len(self.x_left)
 
-    def compute_median_point(self, x: float, *, side: int, min_distance: float) -> MedianPoint | None:
-        """Return the medians over the ends of the sub-intervals that lie on 1 side of `x`, beyond `min_distance`.
+    def compute_median_point(self, root_x: float, *, side: int, min_distance: float) -> MedianPoint | None:
+        """Return the medians over the ends of the sub-intervals that lie on 1 side of a root, beyond `min_distance`.
 
-        The result is None if there is no such end.
+        The result is None if there is no such end. The ends are sorted only on the first call, so that calls for many
+        different roots stay fast.
 
         Args:
-            x: The place to which the distances are measured, such as a root.
-            side: -1 for the ends to the left of `x`, +1 for the ends to the right.
-            min_distance: Only ends that lie farther from `x` than this distance count.
+            root_x: The x of the root to which the distances are measured.
+            side: -1 for the ends to the left of the root, +1 for the ends to the right.
+            min_distance: Only ends that lie farther from the root than this distance count.
         """
         if side == -1:
-            included = slice(0, np.searchsorted(self._sorted_x_ends, x - min_distance, side="left"))
+            included_slice = slice(0, np.searchsorted(self._sorted_x_ends, root_x - min_distance, side="left"))
         else:
-            included = slice(np.searchsorted(self._sorted_x_ends, x + min_distance, side="right"), None)
+            included_slice = slice(np.searchsorted(self._sorted_x_ends, root_x + min_distance, side="right"), None)
         return MedianPoint.from_points(
-            log2_distances=np.log2(np.abs(self._sorted_x_ends[included] - x)),
-            log2_abs_fx=self._log2_abs_fx_at_sorted_ends[included],
+            log2_distances=np.log2(np.abs(self._sorted_x_ends[included_slice] - root_x)),
+            log2_abs_fx=self._log2_abs_fx_at_sorted_ends[included_slice],
         )
 
     # --------------------------------------------------------------------------
@@ -282,11 +283,7 @@ class RandomSubIntervals:
     # --------------------------------------------------------------------------
     @cached_property
     def _sorted_x_ends(self) -> np.ndarray:
-        """Return the ends of all sub-intervals in increasing order, so that the ends on 1 side of a root are a slice.
-
-        `compute_median_point` runs twice per root, so finding those ends quickly matters for a function with many
-        roots.
-        """
+        """Return the ends of all sub-intervals in increasing order, so that those on 1 side of a root are a slice."""
         return np.sort(np.concatenate([self.x_left, self.x_right]))
 
     @cached_property

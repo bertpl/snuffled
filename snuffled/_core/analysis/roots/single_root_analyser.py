@@ -14,8 +14,11 @@ class SingleRootAnalyser:
     """`SingleRootAnalyser` computes a value for each `RootProperty` of 1 root.
 
     A halving is a range of distances to the root whose far end is twice its near end. The neighborhood of the root
-    runs from a distance of `dx` to a distance of `AnalysisScales.boundary`. A solver that halves its interval in every
-    iteration passes through each halving in the neighborhood once.
+    runs from a distance of `dx` to a distance of `AnalysisScales.boundary`.
+
+    A solver that halves its interval in every iteration passes through each halving in the neighborhood once.
+
+    The function is sampled around the root in 1 or more passes, which differ only in the random places of the samples.
 
     IRREGULAR and ASYMMETRIC are averages over the halvings in the neighborhood, and so is a part of FLAT and STEEP.
     These averages grow with the number of iterations that the property affects.
@@ -31,10 +34,10 @@ class SingleRootAnalyser:
     The flatness is 1 - 1/p for p > 1, and the steepness is 1 - p for p < 1, limited to 1. FLAT and STEEP each average
     2 parts per side of the root:
 
-    - The local part, `flat_locally` or `steep_locally`, takes p in each halving of the neighborhood.
-    - The global part, `flat_globally` or `steep_globally`, takes 1 value of p, between the samples in the neighborhood
-      and the rest of the interval on that side. It shows a root that is flat or steep compared with the rest of f,
-      even if f looks like a line everywhere in the neighborhood.
+    - The local part, `flat_locally` or `steep_locally`, is computed from the p of each halving in the neighborhood.
+    - The global part, `flat_globally` or `steep_globally`, is computed from a single p, which says how |f| grows from
+      the neighborhood to the rest of the interval on that side. The global part shows a root that is flat or steep
+      compared with the rest of f, even if f looks like a line everywhere in the neighborhood.
 
     DISCONTINUOUS follows from the ratio of |f| at the distance `dx` to |f| at the end of the neighborhood, which says
     how much of the movement of f happens within `dx`. The same ratio lowers STEEP, so that a step doesn't count as a
@@ -56,7 +59,8 @@ class SingleRootAnalyser:
         """Set up the analysis of 1 root.
 
         Args:
-            samples_around_root: The samples around the root, with `AnalysisScales.boundary` as their far distance.
+            samples_around_root: The samples around the root. Their far distance, at which each side has 1 sample unless
+                the side ends earlier, must be `AnalysisScales.boundary`.
             random_sub_intervals: The samples that describe the rest of the interval.
             analysis_scales: Sets the size of the neighborhood of the root.
         """
@@ -87,18 +91,18 @@ class SingleRootAnalyser:
     # --------------------------------------------------------------------------
     def _compute_flat_per_halving(self) -> np.ndarray:
         """Return the average of the local and the global flatness, per pass, side and halving."""
-        flat_locally = self._compute_flatness(self._exponents)
+        flat_locally = self._compute_flatness(self._local_exponents)
         flat_globally = self._compute_flatness(self._global_exponents)
         return self._average_with_global_part(flat_locally, flat_globally)
 
     def _compute_steep_per_halving(self) -> np.ndarray:
         """Return the average of the local and the global steepness, lowered for a step, per pass, side and halving."""
-        steep_locally = self._compute_steepness(self._exponents)
+        steep_locally = self._compute_steepness(self._local_exponents)
         steep_globally = self._compute_steepness(self._global_exponents)
         # the ratio is limited to 1, because the ratio of a pole is above 1 and would make the factor below negative
-        abs_fx_ratio_dx_to_far = np.exp2(np.minimum(self._log2_abs_fx_ratio_dx_to_far, 0.0))
+        limited_abs_fx_ratio_dx_to_far = np.exp2(np.minimum(self._log2_abs_fx_ratio_dx_to_far, 0.0))
         return self._average_with_global_part(steep_locally, steep_globally) * (
-            1.0 - abs_fx_ratio_dx_to_far[:, np.newaxis]
+            1.0 - limited_abs_fx_ratio_dx_to_far[:, np.newaxis]
         )
 
     def _compute_discontinuous_per_side(self) -> np.ndarray:
@@ -144,7 +148,7 @@ class SingleRootAnalyser:
     #  Helpers
     # --------------------------------------------------------------------------
     @cached_property
-    def _exponents(self) -> np.ndarray:
+    def _local_exponents(self) -> np.ndarray:
         """Return the exponent p of each halving, per pass and side; a halving without a sample gets 1, as for a line.
 
         The exponent is the slope between the samples of the 2 neighboring halvings. The first and last sample of a side
@@ -174,10 +178,14 @@ class SingleRootAnalyser:
     def _global_exponents(self) -> np.ndarray:
         """Return the exponent p between the neighborhood and the rest of the interval, per side.
 
-        The exponent is the slope between 2 median points: the near point of the samples in the neighborhood, and the
-        typical point of the random sub-interval ends beyond the neighborhood on the same side.
+        The exponent is the slope between 2 points:
 
-        The exponent is NaN if 1 of the 2 points is missing. The typical point is missing if the root lies so close to
+        - The near point has the median distance and the median |f| of the samples in the neighborhood.
+        - The typical point has the median distance and the median |f| of those end points of the random sub-intervals
+          that lie beyond the neighborhood on the same side.
+
+        The exponent is NaN if 1 of the 2 points is missing. The near point is missing if that side has no sample in the
+        neighborhood. The typical point is missing if the root lies so close to
         the interval edge that no end of a random sub-interval lies on that side.
         """
         exponents = np.full(2, np.nan)

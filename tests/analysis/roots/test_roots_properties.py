@@ -67,7 +67,8 @@ def _extract_root_props(
         (_power(2), {RootProperty.FLAT: 1 - 1 / 2}),
         (_power(9), {RootProperty.FLAT: 1 - 1 / 9}),
         (_power(1 / 2), {RootProperty.STEEP: 1 - 1 / 2}),
-        # f makes most of its movement in the neighborhood within dx, so this root scores on both
+        # most of the movement of f between the root and the end of the neighborhood happens within dx, so this root
+        # scores on both STEEP and DISCONTINUOUS
         (_power(1 / 30), {RootProperty.STEEP: 0.29, RootProperty.DISCONTINUOUS: 0.41}),
         (_power(1 / 1001), {RootProperty.DISCONTINUOUS: 0.5}),  # this root can't be told apart from a step
         (lambda x: math.copysign(1.0, x), {RootProperty.DISCONTINUOUS: 0.5}),
@@ -81,7 +82,7 @@ def _extract_root_props(
         (lambda x: x + math.copysign(1e-3, x), {RootProperty.STEEP: 0.03, RootProperty.DISCONTINUOUS: 0.49}),
         (lambda x: x**3 + 1e-12 * x, {RootProperty.IRREGULAR: 0.06, RootProperty.FLAT: 0.46}),
         (lambda x: x if x < 0 else x**3, {RootProperty.FLAT: 0.33, RootProperty.ASYMMETRIC: 0.84}),
-        # a steep part that is much wider than dx is steep, not a step
+        # a steep part that is much wider than dx scores on STEEP, not on DISCONTINUOUS
         (lambda x: math.tanh(1e6 * x), {RootProperty.STEEP: 0.63}),
         # these functions look like a line in the neighborhood of the root, which ends at about 4.5e-5, but are flat or
         # steep at the root compared with the rest of the function
@@ -129,7 +130,7 @@ def test_root_properties_few_halvings(dx: float):
 
 @pytest.mark.parametrize("dx", [1e-3, 1e-2])
 def test_root_properties_line_with_coarse_dx(dx: float):
-    """At a coarse dx, a line is neither flat nor steep, and |f| at dx is sqrt(dx / width) times |f| at the boundary."""
+    """With a coarse dx, a line isn't flat or steep, and DISCONTINUOUS is r / (1 + r) for r = sqrt(dx / width)."""
     # --- arrange ----------------------
     ratio = math.sqrt(dx / 2)  # |f| at the distance dx, divided by |f| at the end of the neighborhood
 
@@ -157,7 +158,7 @@ def test_root_properties_change_gradually_from_steep_to_discontinuous():
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_root_properties_irregular_at_every_distance_is_not_discontinuous(seed: int):
-    """A function whose |f| goes up and down by large factors at every distance scores high on IRREGULAR only."""
+    """If |f| goes up and down by large factors at every distance, IRREGULAR is high and DISCONTINUOUS is low."""
     # --- act --------------------------
     # |f| doesn't get smaller toward the root, so it is about as large at the distance dx as farther out
     props = _extract_root_props(lambda x: math.copysign(math.exp(20 * noise_from_float(x)), x), seed=seed)

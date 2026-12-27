@@ -50,8 +50,8 @@ def test_root_surroundings_sampler_without_roots():
     )
 
     # --- act / assert -----------------
-    sampler = RootSurroundingsSampler(function_sampler, RngSeed(43), far_distance=_FAR_DISTANCE)
-    assert sampler.samples_per_root == []
+    root_surroundings_sampler = RootSurroundingsSampler(function_sampler, RngSeed(43), far_distance=_FAR_DISTANCE)
+    assert root_surroundings_sampler.samples_per_root == []
 
 
 def test_root_surroundings_sampler_samples_once():

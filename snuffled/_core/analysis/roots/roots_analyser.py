@@ -5,6 +5,7 @@ import numpy as np
 from snuffled._core.analysis.extraction import PropertyExtractor
 from snuffled._core.analysis.sampling import RandomSubIntervalSampler, RootSurroundingsSampler
 from snuffled._core.models import AnalysisScales, RootProperty, SnuffledRootProperties
+from snuffled._core.utils.rng_seed import RngSeed
 
 from .single_root_analyser import SingleRootAnalyser
 
@@ -17,7 +18,7 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
 
     Without that factor, a function whose |f| goes up and down by large factors at every
     distance from its roots would score high on both, because |f| at the distance `dx` is then about as large as at the
-    end of the neighborhood, as for a step.
+    distance `AnalysisScales.boundary`, as for a step.
     """
 
     # --------------------------------------------------------------------------
@@ -25,21 +26,23 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
     # --------------------------------------------------------------------------
     def __init__(
         self,
-        root_surroundings_sampler: RootSurroundingsSampler,
         random_sub_interval_sampler: RandomSubIntervalSampler,
+        rng_seed: RngSeed,
         analysis_scales: AnalysisScales,
     ) -> None:
-        """Set up the analysis of the function that both samplers sample.
+        """Set up the analysis of the function that `random_sub_interval_sampler` samples.
 
         Args:
-            root_surroundings_sampler: Samples the function around each root. Its far distance must be
-                `AnalysisScales.boundary`.
             random_sub_interval_sampler: Samples the rest of the interval, with which each root is compared.
+            rng_seed: Determines the random places of the samples around each root.
             analysis_scales: Sets the size of the neighborhood of each root. It must hold the `dx` and the interval
                 width of the function sampler.
         """
-        super().__init__(root_surroundings_sampler.function_sampler)
-        self._root_surroundings_sampler = root_surroundings_sampler
+        function_sampler = random_sub_interval_sampler.function_sampler
+        super().__init__(function_sampler)
+        self._root_surroundings_sampler = RootSurroundingsSampler(
+            function_sampler, rng_seed, far_distance=analysis_scales.boundary
+        )
         self._random_sub_interval_sampler = random_sub_interval_sampler
         self._analysis_scales = analysis_scales
 

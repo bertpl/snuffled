@@ -11,8 +11,11 @@ class MedianPoint:
     The 2 medians are taken separately, so a `MedianPoint` is usually not 1 of the points.
 
     With an even number of points, a median is the average of the middle 2 values. The medians are taken over the
-    logarithms, because only then the average keeps the exponent of a power exact: if |f| = distance**p at every point,
+    logarithms, so that this average keeps the point on a power of the distance: if |f| = distance**p at every point,
     `log2_abs_fx` is p times `log2_distance`.
+
+    A point at which f is exactly 0 counts with LOG2_OF_ZERO as its log2(|f|), so `log2_abs_fx` is LOG2_OF_ZERO if f is
+    0 at more than half of the points.
     """
 
     log2_distance: float

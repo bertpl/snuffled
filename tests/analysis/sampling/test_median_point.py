@@ -7,7 +7,7 @@ from snuffled._core.analysis.sampling import MedianPoint
 @pytest.mark.parametrize("n_points", [1, 4, 5])
 @pytest.mark.parametrize("exponent", [-1.0, 0.3, 3.0])
 def test_median_point_of_power(n_points: int, exponent: float):
-    """The point of a power of the distance lies on that power, also for an even number of points."""
+    """The median point of points on a power of the distance lies on that power, also for an even number of points."""
     # --- arrange ----------------------
     log2_distances = np.random.default_rng(0).uniform(-30.0, 0.0, n_points)
 

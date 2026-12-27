@@ -34,9 +34,10 @@ class RootSurroundingsSampler:
         Args:
             function_sampler: Evaluates the function, and finds its roots.
             rng_seed: Determines the random places of the samples.
-            far_distance: The distance from each root at which each side gets 1 sample, unless the side ends earlier. It
-                must be larger than `dx`. The samples at random places continue 1 halving beyond the one that holds it,
-                where halving k runs from 2**k * dx to 2**(k+1) * dx.
+            far_distance: The distance from each root at which each side gets 1 sample, unless the side ends earlier.
+                The far distance must be larger than `dx`. Halving k is the range of distances from 2**k * dx to
+                2**(k+1) * dx. The samples at random places continue 1 halving beyond the halving that holds the far
+                distance.
         """
         self.function_sampler = function_sampler
         self._far_distance = far_distance

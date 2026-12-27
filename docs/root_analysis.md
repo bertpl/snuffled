@@ -20,7 +20,7 @@ On a logarithmic axis, the boundary lies halfway between `dx` and the width, so 
 
 `FLAT` and `STEEP` are the exception. Half of each score compares the neighborhood with the rest of the function, because a root can look like a line up close, and still be much flatter or steeper than f is elsewhere.
 
-Within the neighborhood, most scores therefore measure at **how many scales** the function shows the property.
+A solver that halves its interval spends 1 iteration on each scale, so most scores measure at **how many scales** in the neighborhood the function shows the property.
 
 The distances to the root are split into **halvings**: halving `k` runs from `2**k * dx` to `2**(k+1) * dx`. Within the neighborhood, every score except `DISCONTINUOUS` is the average, over the halvings, of how strongly the function shows the property there.
 
@@ -32,9 +32,9 @@ On `[-1, 1]` with `dx = 1e-9`, the neighborhood ends at a distance of about `4.5
 
 snuffled looks for a root wherever f changes sign between 2 neighboring samples that it takes across the whole interval. A root at which f touches 0 without changing sign, such as that of the parabola `x * x`, is therefore not analyzed.
 
-Each root is sampled **once per halving on each side**. The samples continue 1 halving beyond the one that holds the boundary, but a score counts only the halvings inside the neighborhood.
+Each root is sampled **once per halving on each side**. The samples continue 1 halving beyond the halving that holds the boundary, but a score counts only the halvings inside the neighborhood.
 
-That extra sample can still affect a score. How strongly the function shows a property in a halving is judged with the samples in the 2 neighboring halvings too, and 1 of the neighbors of the last halving inside the neighborhood lies beyond the neighborhood.
+The sample in that extra halving can still affect a score. How strongly the function shows a property in a halving is judged with the samples in the 2 neighboring halvings too, and 1 of the neighbors of the last halving inside the neighborhood lies beyond the neighborhood.
 
 Each sample lies at a random place within the halving, so that a pattern that repeats in every halving is not always sampled at the same place. Both sides use the same distances, so that their values can be compared.
 
@@ -89,9 +89,9 @@ Where f is exactly 0 at the nearer of the 2 samples that the slope is taken betw
 
 If a root lies so close to the interval edge that no random part ends on that side, the side has no typical point. Then only `flat_locally` counts.
 
-**`STEEP`** averages `steep_locally` and `steep_globally`, which use the steepness in the same way. The average is then multiplied by `1 - min(r, 1)`, where `r` is `|f|` at the distance `dx`, divided by `|f|` at the boundary. Otherwise, a step would also count as an infinitely steep root.
+**`STEEP`** averages `steep_locally` and `steep_globally`, which use the steepness in the same way. The average is then multiplied by `1 - min(r, 1)`, where `r` is `|f|` at the distance `dx`, divided by `|f|` at the boundary. Without that factor, a step, for which `r` is 1, would also count as an infinitely steep root.
 
-**`DISCONTINUOUS`** follows from the same ratio `r` on each side of the root, which says how much of the movement of f in the neighborhood happens within `dx`. The value of a side is `r / (1 + r)`:
+**`DISCONTINUOUS`** follows from the same ratio `r` on each side of the root. The ratio says how much of the movement of f between the root and the boundary happens within a distance of `dx`. The value of a side is `r / (1 + r)`:
 
 | `r` | Value | The function looks like |
 |---|---|---|
@@ -99,7 +99,9 @@ If a root lies so close to the interval edge that no random part ends on that si
 | 1 | 0.5 | a step, which has moved completely within `dx` |
 | above 1 | up to 1 | a pole, whose `\|f\|` falls with the distance |
 
-If f has a different sign at 1 of these 2 distances than right next to the root on that side, `|f|` counts as 0 there, because another root then lies in between. If `|f|` is 0 at both distances, `r` is 0, so that a stretch of zeros is not a step.
+If f has a different sign at the distance `dx` or at the boundary than right next to the root on that side, `|f|` counts as 0 at that distance, because another root then lies in between.
+
+If `|f|` is 0 at both distances, `r` is 0, so that a stretch of zeros is not a step.
 
 **`IRREGULAR`** compares each sample with the 2 samples next to it on the same side.
 
@@ -115,12 +117,12 @@ With `d` the absolute difference between their values of `log2(|f|)`, the asymme
 
 The score of 1 root averages the values:
 
-- **Over the sides:** in each halving, the average covers only the sides on which that halving starts inside the interval. So if a root lies close to an interval edge, the side toward the farther edge counts for more.
-  - The asymmetry needs both sides, so beyond the nearer edge, it is 0.
+- **Over the sides:** in each halving, only the sides on which that halving starts inside the interval count. So if a root lies close to an interval edge, the side toward the farther edge counts for more. The asymmetry needs both sides, so it is 0 beyond the nearer edge.
 - **Over the halvings:** the average covers the halvings in the neighborhood of the root.
+  - `DISCONTINUOUS` has only 1 value per side, which counts in each of these halvings.
   - The boundary usually lies inside a halving. The weight of that halving is the fraction of it that lies inside the neighborhood.
   - On a side that ends before the interval edge, the flatness, steepness and irregularity beyond the end of that side count as 0, because the points there lie closer to another root.
-- **Over the passes.**
+- **Over the passes:** the average covers all passes around that root.
 
 The score of the function is the average over its roots.
 
@@ -156,11 +158,13 @@ These are the average scores over 40 seeds on `[-1, 1]` with `dx = 1e-9`, at the
 | `x * (1 + sin(2 * pi * log10(abs(x))) / 2)` | 0.51 | 0.06 | 0.15 | 0.00 | 0.00 |
 | `x * (1 + 0.9 * sin(1000 * x))` | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 |
 
-A function that shows a property only at some distances scores lower:
+A function that shows a property only at some distances scores lower than a function that shows it at every distance:
 
 - **`x**3 + 1e-12 * x`** is a line very close to the root, and a cubic farther out. Within the neighborhood, it is flat only in the halvings in which the cubic dominates. Its root is also flat compared with the rest of the function.
-- **`x + 1e-3 * sign(x)`** makes nearly all of its movement in the neighborhood within `dx`, so it scores close to a pure step. With a smaller step, such as in **`x + 1e-6 * sign(x)`**, f moves much more between `dx` and the boundary than within `dx`, so it counts mostly as steep.
-- **`tanh(1e6 * x)`** has a steep part with a width of about `1e-6`, which is much wider than `dx`, so it is steep. The steep part of **`tanh(1e10 * x)`** is narrower than `dx`, so a solver can't tell it from a step, and it scores as a step.
+- **`x + 1e-3 * sign(x)`** makes nearly all of its movement between the root and the boundary within a distance of `dx`, so it scores close to a pure step.
+- **`x + 1e-6 * sign(x)`** has a smaller step: f moves much more between `dx` and the boundary than within `dx`, so it counts mostly as steep.
+- **`tanh(1e6 * x)`** has a steep part with a width of about `1e-6`, which is much wider than `dx`, so it is steep.
+- **`tanh(1e10 * x)`** has a steep part that is narrower than `dx`, so a solver can't tell it from a step, and it scores as a step.
 
 A very steep power is partly steep and partly a step: at the distance `dx`, **`x**(1/30)`** already has 70% of the value that it has at the boundary.
 

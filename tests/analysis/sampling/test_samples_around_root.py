@@ -198,7 +198,7 @@ def test_samples_around_root_at_exact_distances():
 
 
 def test_samples_around_root_far_distance_moves_closer_with_near_root():
-    """If a side ends before the far distance, its far sample lies at the start of its last sampled halving."""
+    """If a side ends before the far distance, the sample for it lies at the start of the last sampled halving."""
     # --- arrange ----------------------
     next_root = 2.0**-18.5
     function_sampler = _new_function_sampler(lambda x: x * (next_root - x) * (x + 2.0))
@@ -244,9 +244,9 @@ def test_samples_around_root_compute_median_point(side: int):
     samples = _new_samples(_new_function_sampler(lambda x: x if x < 0 else x**3))
 
     # --- act --------------------------
-    point = samples.compute_median_point(side=side, max_distance=max_distance)
+    median_point = samples.compute_median_point(side=side, max_distance=max_distance)
 
     # --- assert -----------------------
     distances = _DX * np.exp2(samples.log2_distances_in_dx)  # per pass and halving
-    assert point.log2_distance == pytest.approx(np.median(np.log2(distances[distances <= max_distance])))
-    assert point.log2_abs_fx == pytest.approx((1 if side == -1 else 3) * point.log2_distance)
+    assert median_point.log2_distance == pytest.approx(np.median(np.log2(distances[distances <= max_distance])))
+    assert median_point.log2_abs_fx == pytest.approx((1 if side == -1 else 3) * median_point.log2_distance)

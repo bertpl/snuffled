@@ -439,7 +439,7 @@ def test_random_sub_intervals_compute_median_point(side: int, expected_exponent:
 
     # --- arrange ----------------------
     def fun(x_ends: np.ndarray) -> np.ndarray:
-        """Return a function with a root at x that is a line to its left, and a cubic to its right."""
+        """Return a function that is a line to the left of its root at x, and a cubic to the right of that root."""
         return np.where(x_ends < x, x_ends - x, (x_ends - x) ** 3)
 
     rng = np.random.default_rng(0)
@@ -456,16 +456,16 @@ def test_random_sub_intervals_compute_median_point(side: int, expected_exponent:
     )
 
     # --- act --------------------------
-    point = sub_intervals.compute_median_point(x, side=side, min_distance=1e-3)
+    median_point = sub_intervals.compute_median_point(x, side=side, min_distance=1e-3)
 
     # --- assert -----------------------
     distances = side * (np.concatenate([x_left, x_right]) - x)
-    assert point.log2_distance == pytest.approx(np.median(np.log2(distances[distances > 1e-3])))
-    assert point.log2_abs_fx == pytest.approx(expected_exponent * point.log2_distance)
+    assert median_point.log2_distance == pytest.approx(np.median(np.log2(distances[distances > 1e-3])))
+    assert median_point.log2_abs_fx == pytest.approx(expected_exponent * median_point.log2_distance)
 
 
 def test_random_sub_intervals_compute_median_point_ignores_other_points():
-    """Sub-interval ends on the other side, or no farther away than `min_distance`, don't change the median point."""
+    """The ends of sub-intervals on the other side or within `min_distance` don't change the median point."""
     # --- arrange ----------------------
     sub_intervals = _new_sub_intervals(x_left=[-0.5], x_right=[0.5], fx_left=[7.0], fx_right=[2.0])
     sub_intervals_with_more_ends = _new_sub_intervals(
@@ -473,12 +473,12 @@ def test_random_sub_intervals_compute_median_point_ignores_other_points():
     )
 
     # --- act --------------------------
-    point = sub_intervals.compute_median_point(0.0, side=1, min_distance=0.1)
-    point_with_more_ends = sub_intervals_with_more_ends.compute_median_point(0.0, side=1, min_distance=0.1)
+    median_point = sub_intervals.compute_median_point(0.0, side=1, min_distance=0.1)
+    median_point_with_more_ends = sub_intervals_with_more_ends.compute_median_point(0.0, side=1, min_distance=0.1)
 
     # --- assert -----------------------
-    assert point == point_with_more_ends
-    assert (point.log2_distance, point.log2_abs_fx) == (-1.0, 1.0)
+    assert median_point == median_point_with_more_ends
+    assert (median_point.log2_distance, median_point.log2_abs_fx) == (-1.0, 1.0)
 
 
 def test_random_sub_intervals_compute_median_point_without_ends():

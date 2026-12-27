@@ -27,16 +27,18 @@ class RootProperty(StrEnum):
         - If |f| grows as distance**p, the score is 1 - 1/p for p > 1. A stretch of zeros scores as infinitely flat.
         - A function that looks like a line in the neighborhood scores above 0 if it is much steeper farther out.
     - STEEP: how steep f is at the root, in the neighborhood and compared with the rest of the function.
-        - If |f| grows as distance**p, the score is close to 1 - p for p < 1.
-        - The score is lower if much of the movement of f in the neighborhood happens within `dx` of the root, because
-          f then looks like a step and scores on DISCONTINUOUS. A pure step scores 0.
-    - DISCONTINUOUS: how much of the movement of f in the neighborhood happens within `dx` of the root.
+        - If |f| grows as distance**p with 0 < p < 1, the score is at most about 1 - p, and close to it unless p is
+          near 0.
+        - The score is lower if much of the movement of f between the root and the end of the neighborhood happens
+          within `dx` of the root, because f then looks like a step and scores on DISCONTINUOUS. A pure step scores 0.
+    - DISCONTINUOUS: how much of the movement of f between the root and the end of the neighborhood happens within `dx`
+      of the root.
         - The score follows from r, which is |f| at the distance `dx` divided by |f| at the end of the neighborhood, on
           each side of the root. The score is the average of r / (1 + r), multiplied by 1 minus the score for
           IRREGULAR.
         - A pure step scores 0.5. The score of a pole approaches 1 as the pole gets stronger.
         - A continuous function can score too, if a very steep part at the root is hardly wider than `dx`.
-        - A line scores above 0.05 only if `dx` is larger than about 1/360 of the width of the interval.
+        - A line scores above 0 too, and more so for a larger `dx`: its r is sqrt(dx / (x_max - x_min)).
     - ASYMMETRIC: how much |f| differs between the 2 sides of the root.
     """
 
