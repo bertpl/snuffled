@@ -21,14 +21,23 @@ class RootSurroundingsSampler:
     A function with few roots gets more passes per root, because averaging over many roots already reduces the effect of
     the random places.
 
-    The samples reach to 1 halving beyond a far distance, or less far if another root or the interval edge is near.
+    The samples continue a little beyond the far distance that the caller chooses, or end earlier if another root or the
+    interval edge is near.
     """
 
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
     def __init__(self, function_sampler: FunctionSampler, rng_seed: RngSeed, *, far_distance: float) -> None:
-        """Set up the sampling up to `far_distance` from each root; `rng_seed` determines the places of the samples."""
+        """Set up the sampling around each root of `function_sampler`.
+
+        Args:
+            function_sampler: Evaluates the function, and finds its roots.
+            rng_seed: Determines the random places of the samples.
+            far_distance: The distance from each root at which each side gets 1 sample, unless the side ends earlier. It
+                must be larger than `dx`. The samples at random places continue 1 halving beyond the one that holds it,
+                where halving k runs from 2**k * dx to 2**(k+1) * dx.
+        """
         self.function_sampler = function_sampler
         self._far_distance = far_distance
         self._rng_seed = rng_seed.get_derived_seed("root_surroundings_sampler")

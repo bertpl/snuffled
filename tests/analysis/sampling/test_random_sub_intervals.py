@@ -465,7 +465,7 @@ def test_random_sub_intervals_compute_median_point(side: int, expected_exponent:
 
 
 def test_random_sub_intervals_compute_median_point_ignores_other_points():
-    """Ends on the other side, and ends up to the smallest distance, don't change the median point."""
+    """Sub-interval ends on the other side, or no farther away than `min_distance`, don't change the median point."""
     # --- arrange ----------------------
     sub_intervals = _new_sub_intervals(x_left=[-0.5], x_right=[0.5], fx_left=[7.0], fx_right=[2.0])
     sub_intervals_with_more_ends = _new_sub_intervals(

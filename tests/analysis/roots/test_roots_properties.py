@@ -129,7 +129,7 @@ def test_root_properties_few_halvings(dx: float):
 
 @pytest.mark.parametrize("dx", [1e-3, 1e-2])
 def test_root_properties_line_with_coarse_dx(dx: float):
-    """A line is neither flat nor steep at a coarse dx, and makes a share sqrt(dx / width) of its movement within dx."""
+    """At a coarse dx, a line is neither flat nor steep, and |f| at dx is sqrt(dx / width) times |f| at the boundary."""
     # --- arrange ----------------------
     ratio = math.sqrt(dx / 2)  # |f| at the distance dx, divided by |f| at the end of the neighborhood
 
@@ -168,16 +168,16 @@ def test_root_properties_irregular_at_every_distance_is_not_discontinuous(seed: 
 
 
 @pytest.mark.parametrize(
-    "is_zero_up_to, expected_flat",
+    "max_distance_of_zeros, expected_flat",
     [
         (1e-7, 0.24),  # the zeros cover about half of the neighborhood, which looks like a line farther out
         (1e-3, 1.0),  # the zeros cover the whole neighborhood
     ],
 )
-def test_root_properties_stretch_of_zeros_is_flat(is_zero_up_to: float, expected_flat: float):
+def test_root_properties_stretch_of_zeros_is_flat(max_distance_of_zeros: float, expected_flat: float):
     """A stretch of zeros around the root is flat, not a step, also if it covers the whole neighborhood."""
     # --- act --------------------------
-    props = _extract_root_props(lambda x: 0.0 if abs(x) < is_zero_up_to else x)
+    props = _extract_root_props(lambda x: 0.0 if abs(x) < max_distance_of_zeros else x)
 
     # --- assert -----------------------
     assert props[RootProperty.FLAT] == pytest.approx(expected_flat, abs=0.04)
@@ -290,8 +290,8 @@ def test_root_properties_symmetric_stretch_of_zeros(seed: int):
     "fun, prop, tolerance",
     [
         (_power(9), RootProperty.FLAT, 0.05),
-        # near an edge, the 2 distances whose |f| STEEP compares lie closer together, so the root looks a bit more like
-        # a step
+        # near an edge, STEEP compares |f| at 2 distances that lie closer together, so the root looks a bit more like a
+        # step
         (_power(1 / 3), RootProperty.STEEP, 0.07),
         (lambda x: math.copysign(1.0, x), RootProperty.DISCONTINUOUS, 0.05),
     ],

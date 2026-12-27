@@ -13,9 +13,11 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
     """`RootsAnalyser` turns the values that `SingleRootAnalyser` computes for each root into the root scores.
 
     Each score is the average of these values over the roots. The score for DISCONTINUOUS is then multiplied by 1 minus
-    the score for IRREGULAR. Without that factor, a function whose |f| goes up and down by large factors at every
+    the score for IRREGULAR.
+
+    Without that factor, a function whose |f| goes up and down by large factors at every
     distance from its roots would score high on both, because |f| at the distance `dx` is then about as large as at the
-    end of the neighborhood, as for a jump.
+    end of the neighborhood, as for a step.
     """
 
     # --------------------------------------------------------------------------
@@ -63,7 +65,7 @@ class RootsAnalyser(PropertyExtractor[SnuffledRootProperties]):
     def _average_over_roots(self, prop: str) -> float:
         """Return the average of 1 root property over all analyzed roots, or 0.0 if there are none."""
         if len(self._props_per_root) == 0:
-            # Without roots every root property is 0.0; Diagnostic.NO_ZEROS_DETECTED flags this case.
+            # Diagnostic.NO_ZEROS_DETECTED flags this case
             return 0.0
         else:
             return float(np.mean([root_props[prop] for root_props in self._props_per_root]))

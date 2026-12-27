@@ -281,24 +281,20 @@ class RandomSubIntervals:
     #  Helpers
     # --------------------------------------------------------------------------
     @cached_property
-    def _x_ends(self) -> np.ndarray:
-        """Return the left ends of all sub-intervals, followed by the right ends."""
-        return np.concatenate([self.x_left, self.x_right])
-
-    @cached_property
     def _sorted_x_ends(self) -> np.ndarray:
-        """Return `_x_ends` in increasing order, so that the ends on 1 side of a root are a slice of the array.
+        """Return the ends of all sub-intervals in increasing order, so that the ends on 1 side of a root are a slice.
 
         `compute_median_point` runs twice per root, so finding those ends quickly matters for a function with many
         roots.
         """
-        return np.sort(self._x_ends)
+        return np.sort(np.concatenate([self.x_left, self.x_right]))
 
     @cached_property
     def _log2_abs_fx_at_sorted_ends(self) -> np.ndarray:
         """Return log2(|f|) at each of `_sorted_x_ends`, with LOG2_OF_ZERO where f is exactly 0."""
+        x_ends = np.concatenate([self.x_left, self.x_right])
         fx_ends = np.concatenate([self.fx_left, self.fx_right])
-        return compute_log2_abs(fx_ends[np.argsort(self._x_ends)])
+        return compute_log2_abs(fx_ends[np.argsort(x_ends)])
 
     @property
     def _has_opposite_signs_at_ends(self) -> np.ndarray:

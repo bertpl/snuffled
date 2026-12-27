@@ -41,16 +41,11 @@ def _new_samples(
     )
 
 
-def _compute_distances(samples: SamplesAroundRoot) -> np.ndarray:
-    """Return the distance of each sample to the root, per pass and halving."""
-    return _DX * np.exp2(samples.log2_distances_in_dx)
-
-
 # ==================================================================================================
 #  Halvings and values
 # ==================================================================================================
 def test_samples_around_root_in_middle():
-    """A root in the middle has 1 sample per pass in each halving on both sides, up to 1 beyond the far distance."""
+    """A root in the middle has 1 sample per pass and halving on both sides, up to 1 halving past the far distance."""
     # --- act --------------------------
     samples = _new_samples(_new_function_sampler(lambda x: 8 * x))
 
@@ -131,7 +126,7 @@ def test_samples_around_root_ends_halfway_to_root_of_grid():
     samples = _new_samples(function_sampler, root=root, far_distance=0.75)
 
     # --- assert -----------------------
-    distances = _compute_distances(samples)
+    distances = _DX * np.exp2(samples.log2_distances_in_dx)  # per pass and halving
     assert np.array_equal(samples.is_sampled[:, 1], distances <= 0.25)
     assert np.array_equal(samples.is_sampled[:, 0], distances <= 1.0)
 
@@ -149,7 +144,7 @@ def test_samples_around_root_ends_halfway_to_wrong_sign(seed: int):
     samples = _new_samples(function_sampler, root=root, seed=seed)
 
     # --- assert -----------------------
-    for i_pass, distances in enumerate(_compute_distances(samples)):
+    for i_pass, distances in enumerate(_DX * np.exp2(samples.log2_distances_in_dx)):
         first_wrong_sign_sample_distance = np.min(distances[distances > width])
         assert np.array_equal(samples.is_sampled[i_pass, 1], distances <= 0.5 * first_wrong_sign_sample_distance)
     assert np.all(samples.is_sampled[:, 0])
@@ -252,6 +247,6 @@ def test_samples_around_root_compute_median_point(side: int):
     point = samples.compute_median_point(side=side, max_distance=max_distance)
 
     # --- assert -----------------------
-    distances = _compute_distances(samples)
+    distances = _DX * np.exp2(samples.log2_distances_in_dx)  # per pass and halving
     assert point.log2_distance == pytest.approx(np.median(np.log2(distances[distances <= max_distance])))
     assert point.log2_abs_fx == pytest.approx((1 if side == -1 else 3) * point.log2_distance)

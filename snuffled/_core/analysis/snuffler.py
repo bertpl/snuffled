@@ -58,7 +58,8 @@ class Snuffler:
         self.function_sampler = function_sampler
         analysis_scales = AnalysisScales(dx=dx, whole_interval_width=x_max - x_min)
         # the function is sampled around the roots up to `AnalysisScales.boundary`, and the random sub-intervals are at
-        # least that wide, so that together they cover all scales
+        # least that wide, so that together they cover all scales; the function scores and the root scores use the same
+        # random sub-intervals
         random_sub_interval_sampler = RandomSubIntervalSampler(
             function_sampler, rng_seed, min_width=analysis_scales.boundary
         )

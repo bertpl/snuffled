@@ -17,8 +17,10 @@ class SingleRootAnalyser:
     runs from a distance of `dx` to a distance of `AnalysisScales.boundary`. A solver that halves its interval in every
     iteration passes through each halving in the neighborhood once.
 
-    Every value is an average over the halvings in the neighborhood, so it grows with the number of iterations that the
-    property affects. The values start from the exponent p, with which |f| grows as distance**p on 1 side of the root:
+    IRREGULAR and ASYMMETRIC are averages over the halvings in the neighborhood, and so is a part of FLAT and STEEP.
+    These averages grow with the number of iterations that the property affects.
+
+    FLAT and STEEP follow from the exponent p, with which |f| grows as distance**p on 1 side of the root:
 
     - p > 1 for a flat root;
     - p = 1 for a line;
@@ -35,8 +37,11 @@ class SingleRootAnalyser:
       even if f looks like a line everywhere in the neighborhood.
 
     DISCONTINUOUS follows from the ratio of |f| at the distance `dx` to |f| at the end of the neighborhood, which says
-    how much of the movement of f happens within `dx`. The same ratio lowers STEEP, so that a jump doesn't count as a
+    how much of the movement of f happens within `dx`. The same ratio lowers STEEP, so that a step doesn't count as a
     steep root.
+
+    IRREGULAR follows from how far log2(|f|) lies from a straight line against log2(distance), and ASYMMETRIC from the
+    difference in log2(|f|) between the 2 sides.
     """
 
     # --------------------------------------------------------------------------
@@ -69,11 +74,11 @@ class SingleRootAnalyser:
         to the average over all roots.
         """
         values = {
-            RootProperty.IRREGULAR: self._compute_irregularity_per_halving(),
+            RootProperty.IRREGULAR: self._compute_irregular_per_halving(),
             RootProperty.FLAT: self._compute_flat_per_halving(),
             RootProperty.STEEP: self._compute_steep_per_halving(),
             RootProperty.DISCONTINUOUS: self._compute_discontinuous_per_side()[:, np.newaxis],
-            RootProperty.ASYMMETRIC: self._compute_asymmetry_per_halving()[:, np.newaxis],
+            RootProperty.ASYMMETRIC: self._compute_asymmetric_per_halving()[:, np.newaxis],
         }
         return SnuffledRootProperties([self._average_over_neighborhood(values[prop]) for prop in RootProperty])
 
@@ -87,10 +92,11 @@ class SingleRootAnalyser:
         return self._average_with_global_part(flat_locally, flat_globally)
 
     def _compute_steep_per_halving(self) -> np.ndarray:
-        """Return the average of the local and the global steepness, lowered for a jump, per pass, side and halving."""
+        """Return the average of the local and the global steepness, lowered for a step, per pass, side and halving."""
         steep_locally = self._compute_steepness(self._exponents)
         steep_globally = self._compute_steepness(self._global_exponents)
-        abs_fx_ratio_dx_to_far = np.exp2(np.minimum(self._log2_abs_fx_ratio_dx_to_far, 0.0))  # at most 1
+        # the ratio is limited to 1, because the ratio of a pole is above 1 and would make the factor below negative
+        abs_fx_ratio_dx_to_far = np.exp2(np.minimum(self._log2_abs_fx_ratio_dx_to_far, 0.0))
         return self._average_with_global_part(steep_locally, steep_globally) * (
             1.0 - abs_fx_ratio_dx_to_far[:, np.newaxis]
         )
@@ -98,13 +104,13 @@ class SingleRootAnalyser:
     def _compute_discontinuous_per_side(self) -> np.ndarray:
         """Return r / (1 + r) per side, where r is |f| at the distance dx divided by |f| at the far distance.
 
-        The result is close to 0 for a line, 0.5 for a jump, and approaches 1 for a strong pole.
+        The result is close to 0 for a line, 0.5 for a step, and approaches 1 for a strong pole.
         """
         # 1 / (1 + 1/r) is the same value, but stays finite if r is infinite; the overflow of a very large 1/r gives 0
         with np.errstate(over="ignore"):
             return 1.0 / (1.0 + np.exp2(-self._log2_abs_fx_ratio_dx_to_far))
 
-    def _compute_irregularity_per_halving(self) -> np.ndarray:
+    def _compute_irregular_per_halving(self) -> np.ndarray:
         """Return how far each log2(|f|) lies from the line through its 2 neighbors, limited to 1.
 
         The irregularity, per pass, side and halving, is 0 at the first and last sample of a side, and where f is
@@ -124,7 +130,7 @@ class SingleRootAnalyser:
             irregularity[..., 1:-1] = np.where(is_usable, np.minimum(np.abs(y[..., 1:-1] - y_on_line), 1.0), 0.0)
         return irregularity
 
-    def _compute_asymmetry_per_halving(self) -> np.ndarray:
+    def _compute_asymmetric_per_halving(self) -> np.ndarray:
         """Return d/(d+h) per pass and halving, where d is the difference in log2(|f|) between the sides.
 
         h is `_LOG2_DIFFERENCE_AT_HALF_ASYMMETRY`. The asymmetry is 0 unless both sides have a sample.
@@ -139,7 +145,7 @@ class SingleRootAnalyser:
     # --------------------------------------------------------------------------
     @cached_property
     def _exponents(self) -> np.ndarray:
-        """Return the exponent p of each halving, per pass and side; it is 1, like for a line, without a sample.
+        """Return the exponent p of each halving, per pass and side; a halving without a sample gets 1, as for a line.
 
         The exponent is the slope between the samples of the 2 neighboring halvings. The first and last sample of a side
         have only 1 neighbor, so the sample itself takes the place of the missing one.
@@ -196,7 +202,7 @@ class SingleRootAnalyser:
         """Return log2(|f| at the distance dx / |f| at the far distance), per side.
 
         The result is -inf if f is 0 at the distance dx, also if f is 0 at both distances: a stretch of zeros around the
-        root is not a jump.
+        root is not a step.
         """
         log2_abs_fx_at_distance_dx = self._samples_around_root.log2_abs_fx_at_distance_dx
         return np.where(
@@ -228,7 +234,7 @@ class SingleRootAnalyser:
 
     @staticmethod
     def _average_with_global_part(local_values: np.ndarray, global_values: np.ndarray) -> np.ndarray:
-        """Return the average of each local value and the global value of its side, or the local value if that is NaN.
+        """Return the average of each local value and its side's global value; a global value that is NaN is left out.
 
         Args:
             local_values: 1 value per pass, side and halving.

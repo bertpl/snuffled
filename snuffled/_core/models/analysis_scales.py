@@ -11,7 +11,7 @@ class AnalysisScales:
     many iterations above the boundary as below it.
 
     The function scores describe the analyzed function at the scales above the boundary. The root scores describe it at
-    the scales below the boundary, close to a root; 2 of them also compare a root with the rest of the function.
+    the scales below the boundary, close to a root; some of them also compare a root with the rest of the function.
     """
 
     dx: float  # the smallest scale: the width to which a solver narrows down a root

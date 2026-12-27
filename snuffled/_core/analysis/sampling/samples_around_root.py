@@ -31,9 +31,10 @@ class SamplesAroundRoot:
 
     In each pass, a side has either no samples, or at least 2 in consecutive halvings from halving 0 on.
 
-    Each side also has 1 sample exactly at the distance dx, and 1 exactly at the far distance. If the samples of all
-    passes end before the far distance, because another root or the interval edge is near, the second one lies at the
-    start of the last halving with a sample.
+    Each side also has 1 sample exactly at the distance dx, and 1 exactly at the far distance.
+
+    If the samples of all passes end before the far distance, because another root or the interval edge is near, the
+    sample for the far distance lies at the start of the last halving with a sample.
 
     A side that has no samples in any pass doesn't get these 2 samples either.
 
@@ -105,12 +106,12 @@ class SamplesAroundRoot:
         for distance in distances:
             if distance > max_distance:
                 break
-            signed_abs_fx = cls._sample_at_distance(root, function_sampler, side=side, distance=distance)
-            if signed_abs_fx < 0:
+            fx_times_expected_sign = cls._sample_at_distance(root, function_sampler, side=side, distance=distance)
+            if fx_times_expected_sign < 0:
                 n_kept = sum(d <= 0.5 * distance for d in distances)
                 abs_fx = abs_fx[:n_kept]
                 break
-            abs_fx.append(signed_abs_fx)
+            abs_fx.append(fx_times_expected_sign)
 
         if len(abs_fx) >= 2:
             return abs_fx
@@ -128,6 +129,9 @@ class SamplesAroundRoot:
 
         Each sample of a pass lies at a random place within its halving, so that a pattern that repeats in every halving
         is not always sampled at the same place. `root` must be one of the roots of `function_sampler`.
+
+        Each side also gets 1 sample at the distance dx and 1 at `far_distance`, which must be larger than dx. The
+        samples of the passes continue 1 halving beyond the one that holds `far_distance`.
 
         This method evaluates the function up to twice per halving and pass, once on each side, and up to 4 times more
         for the samples at exact distances.
@@ -176,8 +180,8 @@ class SamplesAroundRoot:
                 (abs_fx_at_distance_dx, dx),
                 (abs_fx_at_far_distance, side_far_distance),
             ]:
-                signed_abs_fx = cls._sample_at_distance(root, function_sampler, side=side, distance=distance)
-                abs_fx_at_distance[i_side] = max(signed_abs_fx, 0.0)
+                fx_times_expected_sign = cls._sample_at_distance(root, function_sampler, side=side, distance=distance)
+                abs_fx_at_distance[i_side] = max(fx_times_expected_sign, 0.0)
 
         return cls(
             root_x=root.x,
