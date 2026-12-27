@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 0.2.2 (2026-12-27)
 
 ### Added
 - Restore `FunctionProperty.HIGH_DYNAMIC_RANGE`, which 0.2.1 had replaced, now measured at many scales
@@ -20,16 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Change `FunctionProperty.FLAT_INTERVALS` to how much of the function is constant, measured at many scales
 - Change `FunctionProperty.MANY_ZEROES` to how often the function has opposite signs at 2 random places, so that a narrow cluster of roots no longer raises it
 
-### Deprecated
-
 ### Removed
 - Remove `FunctionProperty.DISCONTINUOUS`, because `FunctionProperty.NONLINEAR` now captures its effects
 
 ### Fixed
 - Fix wrong `FunctionProperty` and `RootProperty` scores for functions with very large or very small values
 - Fix `Snuffler.extract_all()` raising `ZeroDivisionError` for some functions on a wide interval
-
-### Security
 
 ## 0.2.1 (2026-12-25)
 
