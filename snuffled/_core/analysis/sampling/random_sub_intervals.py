@@ -1,10 +1,14 @@
 import sys
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import ClassVar
 
 import numpy as np
 
+from snuffled._core.utils.log2_abs import compute_log2_abs
 from snuffled._core.utils.rounding_errors import are_indistinguishable
+
+from .median_point import MedianPoint
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
@@ -254,9 +258,48 @@ class RandomSubIntervals:
         n_sub_intervals_ended = np.searchsorted(sorted_x_right, sorted_x_left, side="left")
         return float(np.max(n_sub_intervals_started - n_sub_intervals_ended)) / len(self.x_left)
 
+    def compute_median_point(self, x: float, *, side: int, min_distance: float) -> MedianPoint | None:
+        """Return the medians over the ends of the sub-intervals that lie on 1 side of `x`, beyond `min_distance`.
+
+        The result is None if there is no such end.
+
+        Args:
+            x: The place to which the distances are measured, such as a root.
+            side: -1 for the ends to the left of `x`, +1 for the ends to the right.
+            min_distance: Only ends that lie farther from `x` than this distance count.
+        """
+        if side == -1:
+            included = slice(0, np.searchsorted(self._sorted_x_ends, x - min_distance, side="left"))
+        else:
+            included = slice(np.searchsorted(self._sorted_x_ends, x + min_distance, side="right"), None)
+        return MedianPoint.from_points(
+            log2_distances=np.log2(np.abs(self._sorted_x_ends[included] - x)),
+            log2_abs_fx=self._log2_abs_fx_at_sorted_ends[included],
+        )
+
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
+    @cached_property
+    def _x_ends(self) -> np.ndarray:
+        """Return the left ends of all sub-intervals, followed by the right ends."""
+        return np.concatenate([self.x_left, self.x_right])
+
+    @cached_property
+    def _sorted_x_ends(self) -> np.ndarray:
+        """Return `_x_ends` in increasing order, so that the ends on 1 side of a root are a slice of the array.
+
+        `compute_median_point` runs twice per root, so finding those ends quickly matters for a function with many
+        roots.
+        """
+        return np.sort(self._x_ends)
+
+    @cached_property
+    def _log2_abs_fx_at_sorted_ends(self) -> np.ndarray:
+        """Return log2(|f|) at each of `_sorted_x_ends`, with LOG2_OF_ZERO where f is exactly 0."""
+        fx_ends = np.concatenate([self.fx_left, self.fx_right])
+        return compute_log2_abs(fx_ends[np.argsort(self._x_ends)])
+
     @property
     def _has_opposite_signs_at_ends(self) -> np.ndarray:
         """Return whether f is negative at one end and positive at the other; an f of exactly 0 has no sign."""

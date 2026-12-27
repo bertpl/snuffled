@@ -10,28 +10,38 @@ class RootProperty(StrEnum):
     `x_min` and `x_max` are arguments of `Snuffler`: a solver narrows down a root from the interval [x_min, x_max] to a
     width of `dx`.
 
-    A score is 0 if the function doesn't show the property in that neighborhood, and 1 for the strongest form of the
-    property at every distance in the neighborhood. Every doubling of the distance to the root counts equally, so most
-    of the score's weight lies close to the root.
+    FLAT and STEEP also compare the neighborhood with the rest of the function, and that comparison counts for half of
+    the score. The other scores describe only the neighborhood.
+
+    A score is 0 if the function doesn't show the property, and 1 for the strongest form of the property. Within the
+    neighborhood, every doubling of the distance to the root counts equally, so most of the weight lies close to the
+    root.
 
     If f has several roots, a score is the average over the analyzed roots. Without roots, every score is 0, and
     `Diagnostic.NO_ZEROS_DETECTED` flags this case. Only roots at which f changes sign are analyzed.
 
     - IRREGULAR: how irregularly |f| grows with the distance to the root, as for noise or for a pattern that repeats
       at every scale.
-    - DERIVATIVE_ZERO: how flat f is around the root. If |f| grows as distance**p, the score is 1 - 1/p for p > 1. A
-      stretch of zeros scores as infinitely flat.
-    - DERIVATIVE_INFINITE: how steep f is around the root. If |f| grows as distance**p, the score is 1 - p for p < 1. If
-      p is so close to 0 that f can hardly be told apart from a step, f scores partly or entirely on DISCONTINUOUS.
-    - DISCONTINUOUS: how much f looks like a step or a pole. A pure step scores 0.5. The score of a pole approaches 1
-      as the pole gets stronger. A continuous function can score too: a very steep part looks like a step at every
-      scale larger than its own width.
+    - FLAT: how flat f is at the root, in the neighborhood and compared with the rest of the function.
+        - If |f| grows as distance**p, the score is 1 - 1/p for p > 1. A stretch of zeros scores as infinitely flat.
+        - A function that looks like a line in the neighborhood scores above 0 if it is much steeper farther out.
+    - STEEP: how steep f is at the root, in the neighborhood and compared with the rest of the function.
+        - If |f| grows as distance**p, the score is close to 1 - p for p < 1.
+        - The score is lower if much of the movement of f in the neighborhood happens within `dx` of the root, because
+          f then looks like a step and scores on DISCONTINUOUS. A pure step scores 0.
+        - An irregular root can score above 0 on STEEP and FLAT, although it is neither on average.
+    - DISCONTINUOUS: how much of the movement of f in the neighborhood happens within `dx` of the root.
+        - The score follows from r, which is |f| at the distance `dx` divided by |f| at the end of the neighborhood, on
+          each side of the root. It is the average of r / (1 + r), multiplied by 1 minus the score for IRREGULAR.
+        - A pure step scores 0.5. The score of a pole approaches 1 as the pole gets stronger.
+        - A continuous function can score too, if a very steep part at the root is hardly wider than `dx`.
+        - A line scores above 0.05 only if `dx` is larger than about 1/360 of the width of the interval.
     - ASYMMETRIC: how much |f| differs between the 2 sides of the root.
     """
 
     IRREGULAR = "root_irregular"
-    DERIVATIVE_ZERO = "root_derivative_zero"
-    DERIVATIVE_INFINITE = "root_derivative_infinite"
+    FLAT = "root_flat"
+    STEEP = "root_steep"
     DISCONTINUOUS = "root_discontinuous"
     ASYMMETRIC = "root_asymmetric"
 

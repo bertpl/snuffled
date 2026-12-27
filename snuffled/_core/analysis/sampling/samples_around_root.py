@@ -5,48 +5,88 @@ from typing import Self
 import numpy as np
 
 from snuffled._core.models.root_analysis import Root
+from snuffled._core.utils.log2_abs import compute_log2_abs
 from snuffled._core.utils.rng import rand_float64
 from snuffled._core.utils.rng_seed import RngSeed
 
 from .function_sampler import FunctionSampler
+from .median_point import MedianPoint
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class SamplesAroundRoot:
     """`SamplesAroundRoot` holds samples of |f| on both sides of a root, at distances from dx outward.
 
     The distances are split into ranges called halvings: halving k runs from 2**k * dx to 2**(k+1) * dx. A solver that
     halves its interval in every iteration passes through each halving once.
 
-    A side is sampled once in each halving, up to the interval edge or halfway to the next sign change of the sample
-    grid, whichever is nearer.
+    The function is sampled in 1 or more passes, which differ only in the random places of the samples. In each pass, a
+    side is sampled once in each halving, up to the first of:
+      - the halving after the one that holds the far distance, which the caller of `from_root` chooses;
+      - the interval edge;
+      - halfway to the next sign change of the sample grid.
 
     The side ends earlier if a sample has the wrong sign, which is the opposite of the sign of f right next to the root
     on that side. Another root then lies between the root and that sample, so the side ends halfway to the sample.
 
-    A side has either no samples, or at least 2 in consecutive halvings from halving 0 on.
+    In each pass, a side has either no samples, or at least 2 in consecutive halvings from halving 0 on.
 
-    Each array marked "per side" below has 2 rows: row 0 is the left side of the root, and row 1 is the right side. A
-    row has 1 value per halving.
+    Each side also has 1 sample exactly at the distance dx, and 1 exactly at the far distance. If the samples of all
+    passes end before the far distance, because another root or the interval edge is near, the second one lies at the
+    start of the last halving with a sample.
+
+    A side that has no samples in any pass doesn't get these 2 samples either.
+
+    Each array marked "per side" below has an axis of length 2: index 0 is the left side of the root, and index 1 is
+    the right side.
     """
 
-    # LOG2_OF_ZERO stands for log2(|f|) where f is exactly 0. It lies below the log2 of the smallest positive float,
-    # -1074, and is finite, so that differences between 2 logarithms are finite too.
-    LOG2_OF_ZERO = -1100.0
+    root_x: float
+    dx: float
+    log2_distances_in_dx: np.ndarray  # per pass and halving: log2(distance / dx), the same on both sides
+    log2_abs_fx: np.ndarray  # per pass, side and halving: log2(|f|), or LOG2_OF_ZERO if f is 0 or there is no sample
+    is_sampled: np.ndarray  # per pass, side and halving: True where the halving has a sample
+    is_start_in_interval: np.ndarray  # per side and halving: True where the halving starts before the interval edge
 
-    log2_distances_in_dx: np.ndarray  # one distance per halving, the same on both sides, as log2(distance / dx)
-    log2_abs_fx: np.ndarray  # per side: log2(|f|) at each distance; LOG2_OF_ZERO where f is 0 or there is no sample
-    is_sampled: np.ndarray  # per side: True where the halving has a sample
-    is_start_in_interval: np.ndarray  # per side: True where the halving starts before the interval edge
+    # These 2 arrays have 1 value per side. It is LOG2_OF_ZERO if f is 0 or has the wrong sign there, or if the side has
+    # no samples.
+    log2_abs_fx_at_distance_dx: np.ndarray
+    log2_abs_fx_at_far_distance: np.ndarray
+
+    # --------------------------------------------------------------------------
+    #  Main API
+    # --------------------------------------------------------------------------
+    def compute_median_point(self, *, side: int, max_distance: float) -> MedianPoint | None:
+        """Return the medians over the samples of 1 side in all passes, up to `max_distance` from the root.
+
+        The 2 samples at exact distances don't count. The result is None if no sample counts.
+
+        Args:
+            side: -1 for the left side of the root, +1 for the right side.
+            max_distance: The largest distance to the root at which a sample counts.
+        """
+        i_side = (side + 1) // 2
+        is_included = self.is_sampled[:, i_side] & (self.log2_distances_in_dx <= math.log2(max_distance / self.dx))
+        return MedianPoint.from_points(
+            log2_distances=self.log2_distances_in_dx[is_included] + math.log2(self.dx),
+            log2_abs_fx=self.log2_abs_fx[:, i_side][is_included],
+        )
 
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
+    @staticmethod
+    def _sample_at_distance(root: Root, function_sampler: FunctionSampler, *, side: int, distance: float) -> float:
+        """Return |f| at `distance` from the root on 1 side, with a minus sign if f has the wrong sign there."""
+        # rounding can put a sample just outside the interval
+        x = min(max(root.x + side * distance, function_sampler.x_min), function_sampler.x_max)
+        return side * root.deriv_sign * function_sampler.f(x)
+
     @classmethod
     def _sample_side(
         cls, root: Root, function_sampler: FunctionSampler, *, side: int, distances: list[float], max_distance: float
     ) -> list[float]:
-        """Return log2(|f|) at each distance on 1 side of the root.
+        """Return |f| at each distance on 1 side of the root, in 1 pass.
 
         The side ends at `max_distance`, or earlier if a sample has the wrong sign: then the side ends halfway to the
         first such sample.
@@ -61,26 +101,19 @@ class SamplesAroundRoot:
             distances: The distances to sample at, in increasing order.
             max_distance: The distance from the root to the end of this side, unless a sample has the wrong sign.
         """
-        fx_sign = side * root.deriv_sign  # the sign of f on this side, up to the next root
-        log2_abs_fx = []
+        abs_fx = []
         for distance in distances:
             if distance > max_distance:
                 break
-            # rounding can put a sample just outside the interval
-            x = min(max(root.x + side * distance, function_sampler.x_min), function_sampler.x_max)
-            fx = function_sampler.f(x)
-            if fx * fx_sign < 0:
+            signed_abs_fx = cls._sample_at_distance(root, function_sampler, side=side, distance=distance)
+            if signed_abs_fx < 0:
                 n_kept = sum(d <= 0.5 * distance for d in distances)
-                log2_abs_fx = log2_abs_fx[:n_kept]
+                abs_fx = abs_fx[:n_kept]
                 break
+            abs_fx.append(signed_abs_fx)
 
-            if fx == 0.0:
-                log2_abs_fx.append(cls.LOG2_OF_ZERO)
-            else:
-                log2_abs_fx.append(math.log2(abs(fx)))
-
-        if len(log2_abs_fx) >= 2:
-            return log2_abs_fx
+        if len(abs_fx) >= 2:
+            return abs_fx
         else:
             return []
 
@@ -88,45 +121,71 @@ class SamplesAroundRoot:
     #  Factory methods
     # --------------------------------------------------------------------------
     @classmethod
-    def from_root(cls, root: Root, function_sampler: FunctionSampler, rng_seed: RngSeed, *, i_pass: int = 0) -> Self:
-        """Sample the function around `root`, and return the samples.
+    def from_root(
+        cls, root: Root, function_sampler: FunctionSampler, rng_seed: RngSeed, *, n_passes: int, far_distance: float
+    ) -> Self:
+        """Sample the function around `root` in `n_passes` passes, and return the samples.
 
-        This method evaluates the function up to twice per halving, once on each side. Each sample lies at a random
-        place within its halving, so that a pattern that repeats in every halving is not always sampled at the same
-        place. `root` must be one of the roots of `function_sampler`.
+        Each sample of a pass lies at a random place within its halving, so that a pattern that repeats in every halving
+        is not always sampled at the same place. `root` must be one of the roots of `function_sampler`.
 
-        A caller can sample the same root several times; each time is a sampling pass, and `i_pass` is its index. With
-        the same `rng_seed`, each index places the samples at different random places within their halvings.
+        This method evaluates the function up to twice per halving and pass, once on each side, and up to 4 times more
+        for the samples at exact distances.
         """
-        # --- halvings ---------------------------
         dx = function_sampler.dx
+
+        # --- halvings ---------------------------
         edge_distances = np.array([root.x - function_sampler.x_min, function_sampler.x_max - root.x])
         # a side shorter than dx gets the value 0, so that none of its halvings count as inside the interval
         log2_edge_distances_in_dx = np.log2(np.maximum(edge_distances / dx, 1.0))
-        halvings = np.arange(math.ceil(np.max(log2_edge_distances_in_dx)))
+        log2_far_distance_in_dx = math.log2(far_distance / dx)
+        halvings = np.arange(min(math.ceil(np.max(log2_edge_distances_in_dx)), math.ceil(log2_far_distance_in_dx) + 1))
 
         # --- distances --------------------------
         # a root's seed depends on the root's own x, so the seed does not change when other roots are added to or
         # dropped from the analysis
         root_seed = rng_seed.get_derived_seed("root", root.x)
-        rng_state = root_seed.get_derived_seed("samples_around_root", i_pass).new_rng_state()
-        log2_distances_in_dx = halvings + np.array([rand_float64(rng_state) for _ in halvings])
-        distances = (dx * np.exp2(log2_distances_in_dx)).tolist()
+        log2_distances_in_dx = np.empty((n_passes, len(halvings)))
+        for i_pass in range(n_passes):
+            rng_state = root_seed.get_derived_seed("samples_around_root", i_pass).new_rng_state()
+            log2_distances_in_dx[i_pass] = halvings + np.array([rand_float64(rng_state) for _ in halvings])
+        distances_per_pass = (dx * np.exp2(log2_distances_in_dx)).tolist()
 
         # --- samples ----------------------------
-        log2_abs_fx = np.full((2, len(halvings)), cls.LOG2_OF_ZERO)
-        is_sampled = np.zeros((2, len(halvings)), dtype=bool)
+        abs_fx = np.zeros((n_passes, 2, len(halvings)))
+        is_sampled = np.zeros(abs_fx.shape, dtype=bool)
+        abs_fx_at_distance_dx, abs_fx_at_far_distance = np.zeros(2), np.zeros(2)
         max_distances = np.minimum(0.5 * function_sampler.compute_nearest_sign_change_distances(root), edge_distances)
-        for row, side in [(0, -1), (1, +1)]:
-            side_log2_abs_fx = cls._sample_side(
-                root, function_sampler, side=side, distances=distances, max_distance=float(max_distances[row])
-            )
-            log2_abs_fx[row, : len(side_log2_abs_fx)] = side_log2_abs_fx
-            is_sampled[row, : len(side_log2_abs_fx)] = True
+        for i_side, side in [(0, -1), (1, +1)]:
+            for i_pass, distances in enumerate(distances_per_pass):
+                side_abs_fx = cls._sample_side(
+                    root, function_sampler, side=side, distances=distances, max_distance=float(max_distances[i_side])
+                )
+                abs_fx[i_pass, i_side, : len(side_abs_fx)] = side_abs_fx
+                is_sampled[i_pass, i_side, : len(side_abs_fx)] = True
+
+            # the pass that reaches farthest decides whether the far distance still belongs to this root
+            n_sampled_halvings = int(np.max(np.sum(is_sampled[:, i_side], axis=1)))
+            if n_sampled_halvings == 0:
+                continue
+            if n_sampled_halvings > log2_far_distance_in_dx:
+                side_far_distance = far_distance
+            else:
+                side_far_distance = dx * 2.0 ** (n_sampled_halvings - 1)
+            for abs_fx_at_distance, distance in [
+                (abs_fx_at_distance_dx, dx),
+                (abs_fx_at_far_distance, side_far_distance),
+            ]:
+                signed_abs_fx = cls._sample_at_distance(root, function_sampler, side=side, distance=distance)
+                abs_fx_at_distance[i_side] = max(signed_abs_fx, 0.0)
 
         return cls(
+            root_x=root.x,
+            dx=dx,
             log2_distances_in_dx=log2_distances_in_dx,
-            log2_abs_fx=log2_abs_fx,
+            log2_abs_fx=compute_log2_abs(abs_fx),
             is_sampled=is_sampled,
             is_start_in_interval=halvings < log2_edge_distances_in_dx[:, np.newaxis],
+            log2_abs_fx_at_distance_dx=compute_log2_abs(abs_fx_at_distance_dx),
+            log2_abs_fx_at_far_distance=compute_log2_abs(abs_fx_at_far_distance),
         )

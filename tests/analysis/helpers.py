@@ -25,8 +25,12 @@ def compute_function_score(
 
 def new_roots_analyser(function_sampler: FunctionSampler, *, seed: int = 42) -> RootsAnalyser:
     """Return a `RootsAnalyser` that samples around the roots at places that follow from `seed`."""
+    analysis_scales = _new_analysis_scales(function_sampler)
+    boundary = analysis_scales.boundary
     return RootsAnalyser(
-        RootSurroundingsSampler(function_sampler, RngSeed(seed)), _new_analysis_scales(function_sampler)
+        RootSurroundingsSampler(function_sampler, RngSeed(seed), far_distance=boundary),
+        RandomSubIntervalSampler(function_sampler, RngSeed(seed), min_width=boundary),
+        analysis_scales,
     )
 
 

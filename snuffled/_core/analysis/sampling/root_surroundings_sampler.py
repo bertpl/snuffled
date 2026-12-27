@@ -20,25 +20,27 @@ class RootSurroundingsSampler:
     The function is sampled around each root in 1 or more passes, which differ only in the random places of the samples.
     A function with few roots gets more passes per root, because averaging over many roots already reduces the effect of
     the random places.
+
+    The samples reach to 1 halving beyond a far distance, or less far if another root or the interval edge is near.
     """
 
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, function_sampler: FunctionSampler, rng_seed: RngSeed) -> None:
-        """Set up the sampling; `rng_seed` determines where the function is sampled around each root."""
+    def __init__(self, function_sampler: FunctionSampler, rng_seed: RngSeed, *, far_distance: float) -> None:
+        """Set up the sampling up to `far_distance` from each root; `rng_seed` determines the places of the samples."""
         self.function_sampler = function_sampler
+        self._far_distance = far_distance
         self._rng_seed = rng_seed.get_derived_seed("root_surroundings_sampler")
 
     # --------------------------------------------------------------------------
     #  Main API
     # --------------------------------------------------------------------------
     @cached_property
-    def samples_per_root_and_pass(self) -> list[list[SamplesAroundRoot]]:
-        """Return a list per root of the function sampler, with the samples of each pass around that root.
+    def samples_per_root(self) -> list[SamplesAroundRoot]:
+        """Return the samples around each root of the function sampler, in the order of `FunctionSampler.roots`.
 
-        The outer list has the same order as `FunctionSampler.roots`. The function is sampled on first use. Every root
-        has the same number of passes.
+        The function is sampled on first use. Every root has the same number of passes.
         """
         roots = self.function_sampler.roots
         if len(roots) == 0:
@@ -48,9 +50,8 @@ class RootSurroundingsSampler:
             self.function_sampler.n_fun_samples / (_N_FUN_SAMPLES_PER_ADDED_PASS * len(roots))
         )
         return [
-            [
-                SamplesAroundRoot.from_root(root, self.function_sampler, self._rng_seed, i_pass=i_pass)
-                for i_pass in range(n_passes_per_root)
-            ]
+            SamplesAroundRoot.from_root(
+                root, self.function_sampler, self._rng_seed, n_passes=n_passes_per_root, far_distance=self._far_distance
+            )
             for root in roots
         ]

@@ -10,7 +10,8 @@ class AnalysisScales:
     of the whole interval on a logarithmic axis, so that a solver that halves its interval in every iteration spends as
     many iterations above the boundary as below it.
 
-    The root scores describe the analyzed function only at the scales below the boundary, close to a root.
+    The function scores describe the analyzed function at the scales above the boundary. The root scores describe it at
+    the scales below the boundary, close to a root; 2 of them also compare a root with the rest of the function.
     """
 
     dx: float  # the smallest scale: the width to which a solver narrows down a root

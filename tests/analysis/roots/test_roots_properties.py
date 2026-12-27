@@ -8,6 +8,7 @@ from snuffled._core.analysis import FunctionSampler
 from snuffled._core.models import RootProperty, SnuffledRootProperties
 from snuffled._core.utils.rng_seed import RngSeed
 from tests.analysis.helpers import new_roots_analyser
+from tests.helpers import noise_from_float
 
 
 # ==================================================================================================
@@ -62,37 +63,34 @@ def _extract_root_props(
     [
         # these functions have at most 1 property
         (lambda x: x, {}),
-        (_power(1.5), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 1.5}),
-        (_power(2), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 2}),
-        (_power(9), {RootProperty.DERIVATIVE_ZERO: 1 - 1 / 9}),
-        (_power(1 / 2), {RootProperty.DERIVATIVE_INFINITE: 1 - 1 / 2}),
-        (_power(1 / 30), {RootProperty.DERIVATIVE_INFINITE: 1 - 1 / 30}),
+        (_power(1.5), {RootProperty.FLAT: 1 - 1 / 1.5}),
+        (_power(2), {RootProperty.FLAT: 1 - 1 / 2}),
+        (_power(9), {RootProperty.FLAT: 1 - 1 / 9}),
+        (_power(1 / 2), {RootProperty.STEEP: 1 - 1 / 2}),
+        # f makes most of its movement in the neighborhood within dx, so this root scores on both
+        (_power(1 / 30), {RootProperty.STEEP: 0.29, RootProperty.DISCONTINUOUS: 0.41}),
         (_power(1 / 1001), {RootProperty.DISCONTINUOUS: 0.5}),  # this root can't be told apart from a step
         (lambda x: math.copysign(1.0, x), {RootProperty.DISCONTINUOUS: 0.5}),
-        (_power(-1), {RootProperty.DISCONTINUOUS: 1 - 1 / 3}),
-        (_power(-8), {RootProperty.DISCONTINUOUS: 1 - 1 / 10}),
+        (_power(-1), {RootProperty.DISCONTINUOUS: 1.0}),
+        (_power(-8), {RootProperty.DISCONTINUOUS: 1.0}),
         # log2(1e8) = 26.6 is the difference in log2(|f|) between the sides; a difference of 8 scores half the maximum
         (lambda x: x if x < 0 else 1e8 * x, {RootProperty.ASYMMETRIC: 26.6 / (26.6 + 8)}),
         # these functions mix 2 behaviors; their scores depend on dx = 1e-9, because each behavior adds to a score
         # only at the distances where that behavior dominates
-        (
-            lambda x: x + math.copysign(1e-6, x),
-            {RootProperty.DERIVATIVE_INFINITE: 0.38, RootProperty.DISCONTINUOUS: 0.13},
-        ),
-        (
-            lambda x: x + math.copysign(1e-3, x),
-            {RootProperty.DERIVATIVE_INFINITE: 0.10, RootProperty.DISCONTINUOUS: 0.45},
-        ),
-        (lambda x: x**3 + 1e-12 * x, {RootProperty.IRREGULAR: 0.06, RootProperty.DERIVATIVE_ZERO: 0.25}),
-        (lambda x: x if x < 0 else x**3, {RootProperty.DERIVATIVE_ZERO: 0.33, RootProperty.ASYMMETRIC: 0.84}),
-        # a continuous function scores as a step at all distances beyond the width of its steep part
-        (lambda x: math.tanh(1e6 * x), {RootProperty.DERIVATIVE_INFINITE: 0.13, RootProperty.DISCONTINUOUS: 0.11}),
-        # these functions differ from a line only outside the neighborhood of the root, which ends at about 4.5e-5
+        (lambda x: x + math.copysign(1e-6, x), {RootProperty.STEEP: 0.37, RootProperty.DISCONTINUOUS: 0.02}),
+        (lambda x: x + math.copysign(1e-3, x), {RootProperty.STEEP: 0.03, RootProperty.DISCONTINUOUS: 0.49}),
+        (lambda x: x**3 + 1e-12 * x, {RootProperty.IRREGULAR: 0.06, RootProperty.FLAT: 0.46}),
+        (lambda x: x if x < 0 else x**3, {RootProperty.FLAT: 0.33, RootProperty.ASYMMETRIC: 0.84}),
+        # a steep part that is much wider than dx is steep, not a step
+        (lambda x: math.tanh(1e6 * x), {RootProperty.STEEP: 0.63}),
+        # these functions look like a line in the neighborhood of the root, which ends at about 4.5e-5, but are flat or
+        # steep at the root compared with the rest of the function
+        (lambda x: math.tanh(1e3 * x), {RootProperty.STEEP: 0.22}),
+        (lambda x: x**3 + 1e-6 * x, {RootProperty.FLAT: 0.23}),
+        (lambda x: x if x < 1e-3 else 1e6 * x, {RootProperty.FLAT: 0.12}),
+        (lambda x: math.exp(100 * x) - 1, {RootProperty.FLAT: 0.19, RootProperty.STEEP: 0.07}),
+        # the swings of this function don't change how much it grows from the neighborhood to the rest of the interval
         (lambda x: x * (1 + 0.9 * math.sin(1000 * x)), {}),
-        (lambda x: math.exp(100 * x) - 1, {}),
-        (lambda x: math.tanh(1e3 * x), {}),
-        (lambda x: x**3 + 1e-6 * x, {}),
-        (lambda x: x if x < 1e-3 else 1e6 * x, {}),
     ],
 )
 def test_root_properties_known_answers(
@@ -120,13 +118,70 @@ def test_root_properties_irregular(seed: int):
 
 @pytest.mark.parametrize("dx", [1e-3, 1e-2, 0.1])
 def test_root_properties_few_halvings(dx: float):
-    """The `DERIVATIVE_ZERO` score of `x**3` stays close to 2/3 if the neighborhood of the root covers few halvings."""
+    """The FLAT score of `x**3` stays close to 2/3 if the neighborhood of the root covers few halvings."""
     # --- act --------------------------
     # dx can't exceed the average spacing of the samples across the interval, so a large dx needs few samples
     props = _extract_root_props(lambda x: x**3, dx=dx, n_fun_samples=10)
 
     # --- assert -----------------------
-    assert props[RootProperty.DERIVATIVE_ZERO] == pytest.approx(2 / 3, abs=0.04)
+    assert props[RootProperty.FLAT] == pytest.approx(2 / 3, abs=0.04)
+
+
+@pytest.mark.parametrize("dx", [1e-3, 1e-2])
+def test_root_properties_line_with_coarse_dx(dx: float):
+    """A line is neither flat nor steep at a coarse dx, and makes a share sqrt(dx / width) of its movement within dx."""
+    # --- arrange ----------------------
+    ratio = math.sqrt(dx / 2)  # |f| at the distance dx, divided by |f| at the end of the neighborhood
+
+    # --- act --------------------------
+    props = _extract_root_props(lambda x: x - 0.0123, dx=dx, n_fun_samples=10)
+
+    # --- assert -----------------------
+    assert props[RootProperty.FLAT] == pytest.approx(0.0, abs=1e-6)
+    assert props[RootProperty.STEEP] == pytest.approx(0.0, abs=1e-6)
+    assert props[RootProperty.DISCONTINUOUS] == pytest.approx(ratio / (1 + ratio), abs=1e-3)
+
+
+def test_root_properties_change_gradually_from_steep_to_discontinuous():
+    """STEEP falls to 0 and DISCONTINUOUS rises to 0.5 in small steps while a power approaches a step."""
+    # --- act --------------------------
+    props = [_extract_root_props(_power(p)) for p in np.linspace(0.1, 0.0, 21)]
+
+    # --- assert -----------------------
+    steep = np.array([p[RootProperty.STEEP] for p in props])
+    discontinuous = np.array([p[RootProperty.DISCONTINUOUS] for p in props])
+    assert np.all((np.diff(steep) < 0) & (np.diff(steep) > -0.06))
+    assert np.all((np.diff(discontinuous) > 0) & (np.diff(discontinuous) < 0.03))
+    assert (steep[-1], discontinuous[-1]) == pytest.approx((0.0, 0.5), abs=1e-6)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_root_properties_irregular_at_every_distance_is_not_discontinuous(seed: int):
+    """A function whose |f| goes up and down by large factors at every distance scores high on IRREGULAR only."""
+    # --- act --------------------------
+    # |f| doesn't get smaller toward the root, so it is about as large at the distance dx as farther out
+    props = _extract_root_props(lambda x: math.copysign(math.exp(20 * noise_from_float(x)), x), seed=seed)
+
+    # --- assert -----------------------
+    assert props[RootProperty.IRREGULAR] >= 0.8
+    assert props[RootProperty.DISCONTINUOUS] <= 0.15
+
+
+@pytest.mark.parametrize(
+    "is_zero_up_to, expected_flat",
+    [
+        (1e-7, 0.24),  # the zeros cover about half of the neighborhood, which looks like a line farther out
+        (1e-3, 1.0),  # the zeros cover the whole neighborhood
+    ],
+)
+def test_root_properties_stretch_of_zeros_is_flat(is_zero_up_to: float, expected_flat: float):
+    """A stretch of zeros around the root is flat, not a step, also if it covers the whole neighborhood."""
+    # --- act --------------------------
+    props = _extract_root_props(lambda x: 0.0 if abs(x) < is_zero_up_to else x)
+
+    # --- assert -----------------------
+    assert props[RootProperty.FLAT] == pytest.approx(expected_flat, abs=0.04)
+    assert props[RootProperty.DISCONTINUOUS] == 0.0
 
 
 def test_root_properties_average_over_roots():
@@ -141,7 +196,7 @@ def test_root_properties_average_over_roots():
     props = _extract_root_props(fun)
 
     # --- assert -----------------------
-    assert props[RootProperty.DERIVATIVE_ZERO] == pytest.approx((0 + 2 / 3 + 0) / 3, abs=0.04)
+    assert props[RootProperty.FLAT] == pytest.approx((0 + 2 / 3 + 0) / 3, abs=0.04)
 
 
 # ==================================================================================================
@@ -232,15 +287,17 @@ def test_root_properties_symmetric_stretch_of_zeros(seed: int):
 @pytest.mark.parametrize("edge_distance", [1e-3, 1e-6, 1e-8, 2e-10])
 @pytest.mark.parametrize("edge", ["left", "right"])
 @pytest.mark.parametrize(
-    "fun, prop",
+    "fun, prop, tolerance",
     [
-        (_power(9), RootProperty.DERIVATIVE_ZERO),
-        (_power(1 / 3), RootProperty.DERIVATIVE_INFINITE),
-        (lambda x: math.copysign(1.0, x), RootProperty.DISCONTINUOUS),
+        (_power(9), RootProperty.FLAT, 0.05),
+        # near an edge, the 2 distances whose |f| STEEP compares lie closer together, so the root looks a bit more like
+        # a step
+        (_power(1 / 3), RootProperty.STEEP, 0.07),
+        (lambda x: math.copysign(1.0, x), RootProperty.DISCONTINUOUS, 0.05),
     ],
 )
 def test_root_properties_same_near_interval_edge(
-    fun: Callable[[float], float], prop: RootProperty, edge: str, edge_distance: float
+    fun: Callable[[float], float], prop: RootProperty, tolerance: float, edge: str, edge_distance: float
 ):
     """A root scores the same in the middle of the interval as near an edge, also at less than dx from the edge."""
     # --- arrange ----------------------
@@ -254,7 +311,7 @@ def test_root_properties_same_near_interval_edge(
     props_edge = _extract_root_props(fun, **interval)
 
     # --- assert -----------------------
-    assert props_edge[prop] == pytest.approx(props_middle[prop], abs=0.05)
+    assert props_edge[prop] == pytest.approx(props_middle[prop], abs=tolerance)
 
 
 def test_root_properties_asymmetry_fades_toward_interval_edge():

@@ -5,6 +5,8 @@ import pytest
 from snuffled._core.analysis.sampling import FunctionSampler, RootSurroundingsSampler
 from snuffled._core.utils.rng_seed import RngSeed
 
+_FAR_DISTANCE = 1e-5
+
 
 @pytest.mark.parametrize(
     "n_fun_samples, n_function_roots, expected_n_passes_per_root",
@@ -30,11 +32,14 @@ def test_root_surroundings_sampler_n_passes(n_fun_samples: int, n_function_roots
     )
 
     # --- act --------------------------
-    samples_per_root_and_pass = RootSurroundingsSampler(function_sampler, RngSeed(43)).samples_per_root_and_pass
+    samples_per_root = RootSurroundingsSampler(
+        function_sampler, RngSeed(43), far_distance=_FAR_DISTANCE
+    ).samples_per_root
 
     # --- assert -----------------------
-    assert len(samples_per_root_and_pass) == len(function_sampler.roots) == n_function_roots
-    assert all(len(samples_per_pass) == expected_n_passes_per_root for samples_per_pass in samples_per_root_and_pass)
+    assert [samples.root_x for samples in samples_per_root] == [root.x for root in function_sampler.roots]
+    assert len(samples_per_root) == n_function_roots
+    assert all(len(samples.log2_distances_in_dx) == expected_n_passes_per_root for samples in samples_per_root)
 
 
 def test_root_surroundings_sampler_without_roots():
@@ -45,7 +50,8 @@ def test_root_surroundings_sampler_without_roots():
     )
 
     # --- act / assert -----------------
-    assert RootSurroundingsSampler(function_sampler, RngSeed(43)).samples_per_root_and_pass == []
+    sampler = RootSurroundingsSampler(function_sampler, RngSeed(43), far_distance=_FAR_DISTANCE)
+    assert sampler.samples_per_root == []
 
 
 def test_root_surroundings_sampler_samples_once():
@@ -54,12 +60,12 @@ def test_root_surroundings_sampler_samples_once():
     function_sampler = FunctionSampler(
         lambda x: x, x_min=-1.0, x_max=1.0, dx=1e-10, rng_seed=RngSeed(42), n_fun_samples=1000, n_roots=100
     )
-    root_surroundings_sampler = RootSurroundingsSampler(function_sampler, RngSeed(43))
+    root_surroundings_sampler = RootSurroundingsSampler(function_sampler, RngSeed(43), far_distance=_FAR_DISTANCE)
 
     # --- act --------------------------
-    first_samples = root_surroundings_sampler.samples_per_root_and_pass
+    first_samples = root_surroundings_sampler.samples_per_root
     n_evaluations = len(function_sampler.function_cache())
-    second_samples = root_surroundings_sampler.samples_per_root_and_pass
+    second_samples = root_surroundings_sampler.samples_per_root
 
     # --- assert -----------------------
     assert second_samples is first_samples
